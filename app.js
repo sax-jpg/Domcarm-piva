@@ -45,6 +45,10 @@ function escapeHTML(str) {
     .replace(/'/g, '&#39;');
 }
 
+function hasValidDate(item) {
+  return Boolean(item && typeof item.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(item.date));
+}
+
 function getTodayStr() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -55,6 +59,7 @@ function getDaysInMonth(year, monthIndex0) {
 }
 
 function getDaysRemaining(fromStr, toStr) {
+  if (!fromStr || !toStr) return 1;
   const [fy, fm, fd] = fromStr.split('-').map(Number);
   const [ty, tm, td] = toStr.split('-').map(Number);
   const diff = Math.ceil((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86400000);
@@ -72,110 +77,165 @@ function getDefaultDeadlines(inpsFixedAnnual) {
 }
 
 // LOGIN & AUTH
-document.getElementById('login-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const email = document.getElementById('login-email').value.trim();
-  const pass = document.getElementById('login-password').value;
-  const err = document.getElementById('login-error');
-  const btn = document.getElementById('login-btn');
-  err.classList.add('hidden');
-  btn.disabled = true;
-  try {
-    await auth.signInWithEmailAndPassword(email, pass);
-  } catch {
-    err.textContent = 'Credenziali non valide.';
-    err.classList.remove('hidden');
-    btn.disabled = false;
-  }
-});
+const loginForm = document.getElementById('login-form');
+if (loginForm) {
+  loginForm.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const email = document.getElementById('login-email').value.trim();
+    const pass = document.getElementById('login-password').value;
+    const err = document.getElementById('login-error');
+    const btn = document.getElementById('login-btn');
 
-window.logoutUser = () => auth.signOut();
+    err.classList.add('hidden');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> <span>Accesso...</span>';
 
-auth.onAuthStateChanged(async (user) => {
+    try {
+      await auth.signInWithEmailAndPassword(email, pass);
+    } catch (error) {
+      console.error('Errore login:', error);
+      err.textContent = 'Credenziali non valide o errore di connessione.';
+      err.classList.remove('hidden');
+      btn.disabled = false;
+      btn.innerHTML = '<span>Accedi</span><i class="fa-solid fa-arrow-right"></i>';
+    }
+  });
+}
+
+window.logoutUser = () => {
+  auth.signOut().catch((err) => console.error('Errore logout:', err));
+};
+
+function showAppShell() {
   const loginEl = document.getElementById('login-screen');
   const shellEl = document.getElementById('app-shell');
-  if (user) {
-    currentUser = user;
-    loginEl.classList.add('hidden');
+  if (loginEl) loginEl.classList.add('hidden');
+  if (shellEl) {
     shellEl.classList.remove('hidden');
     shellEl.classList.add('flex');
-    const today = getTodayStr();
-    document.getElementById('earn-date').value = today;
-    document.getElementById('exp-date').value = today;
-    await loadUserData(user.uid);
-  } else {
-    currentUser = null;
-    if (unsubEarnings) unsubEarnings();
-    if (unsubExpenses) unsubExpenses();
-    if (unsubDeadlines) unsubDeadlines();
+  }
+}
+
+function showLoginScreen() {
+  const loginEl = document.getElementById('login-screen');
+  const shellEl = document.getElementById('app-shell');
+  const btn = document.getElementById('login-btn');
+  if (btn) {
+    btn.disabled = false;
+    btn.innerHTML = '<span>Accedi</span><i class="fa-solid fa-arrow-right"></i>';
+  }
+  if (shellEl) {
     shellEl.classList.add('hidden');
     shellEl.classList.remove('flex');
-    loginEl.classList.remove('hidden');
+  }
+  if (loginEl) loginEl.classList.remove('hidden');
+}
+
+auth.onAuthStateChanged(async (user) => {
+  if (unsubEarnings) { unsubEarnings(); unsubEarnings = null; }
+  if (unsubExpenses) { unsubExpenses(); unsubExpenses = null; }
+  if (unsubDeadlines) { unsubDeadlines(); unsubDeadlines = null; }
+
+  if (user) {
+    currentUser = user;
+    showAppShell();
+
+    const today = getTodayStr();
+    const earnDateEl = document.getElementById('earn-date');
+    const expDateEl = document.getElementById('exp-date');
+    if (earnDateEl && !earnDateEl.value) earnDateEl.value = today;
+    if (expDateEl && !expDateEl.value) expDateEl.value = today;
+
+    await loadUserData(user.uid);
+    renderAll();
+  } else {
+    currentUser = null;
+    state.earnings = [];
+    state.expenses = [];
+    state.deadlines = [];
+    showLoginScreen();
   }
 });
 
 async function loadUserData(uid) {
-  const deadRef = userRef.collection('deadlines');
-  const deadSnap = await deadRef.get();
+  try {
+    const userRef = db.collection('users').doc(uid);
 
-  // Se i documenti esistenti sono del vecchio formato (senza campo "amount"), li sostituisce con quelli nuovi
-  const hasOldFormat = deadSnap.docs.some(d => d.data().amount === undefined);
+    try {
+      const snap = await userRef.get();
+      if (snap.exists && snap.data() && snap.data().settings) {
+        state.settings = { ...state.settings, ...snap.data().settings };
+      }
+    } catch (err) {
+      console.error('Errore lettura settings:', err);
+    }
 
-  if (deadSnap.empty || hasOldFormat) {
-    const batch = db.batch();
-    deadSnap.docs.forEach(doc => batch.delete(doc.ref));
-    getDefaultDeadlines(state.settings.inpsFixedAnnual).forEach(item => {
-      batch.set(deadRef.doc(item.id), item);
-    });
-    await batch.commit();
+    unsubEarnings = userRef.collection('earnings').onSnapshot(
+      (s) => {
+        state.earnings = s.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderAll();
+      },
+      (err) => console.error('Errore listener earnings:', err)
+    );
+
+    unsubExpenses = userRef.collection('expenses').onSnapshot(
+      (s) => {
+        state.expenses = s.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderAll();
+      },
+      (err) => console.error('Errore listener expenses:', err)
+    );
+
+    const deadRef = userRef.collection('deadlines');
+    try {
+      const deadSnap = await deadRef.get();
+      const hasOldFormat = deadSnap.docs.some(d => d.data() && d.data().amount === undefined);
+      if (deadSnap.empty || hasOldFormat) {
+        const batch = db.batch();
+        deadSnap.docs.forEach(doc => batch.delete(doc.ref));
+        getDefaultDeadlines(state.settings.inpsFixedAnnual).forEach(item => {
+          batch.set(deadRef.doc(item.id), item);
+        });
+        await batch.commit();
+      }
+    } catch (err) {
+      console.error('Errore inizializzazione deadlines:', err);
+    }
+
+    unsubDeadlines = deadRef.onSnapshot(
+      (s) => {
+        state.deadlines = s.docs
+          .map(d => ({ id: d.id, ...d.data() }))
+          .filter(hasValidDate)
+          .sort((a, b) => a.date.localeCompare(b.date));
+        renderAll();
+      },
+      (err) => console.error('Errore listener deadlines:', err)
+    );
+  } catch (err) {
+    console.error('Errore generale loadUserData:', err);
   }
-  }
-
-  unsubEarnings = userRef.collection('earnings').onSnapshot((s) => {
-    state.earnings = s.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderAll();
-  });
-
-  unsubExpenses = userRef.collection('expenses').onSnapshot((s) => {
-    state.expenses = s.docs.map(d => ({ id: d.id, ...d.data() }));
-    renderAll();
-  });
-
-  const deadRef = userRef.collection('deadlines');
-  const deadSnap = await deadRef.get();
-  if (deadSnap.empty) {
-    const batch = db.batch();
-    getDefaultDeadlines(state.settings.inpsFixedAnnual).forEach(item => {
-      batch.set(deadRef.doc(item.id), item);
-    });
-    await batch.commit();
-  }
-
-  unsubDeadlines = deadRef.onSnapshot((s) => {
-    state.deadlines = s.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .sort((a, b) => a.date.localeCompare(b.date));
-    renderAll();
-  });
 }
 
 // FILTRO ANNO + MESE + CHECKBOX TUTTO L'ANNO
 window.toggleAllYearFilter = () => {
-  const checked = document.getElementById('filter-all-year').checked;
+  const checked = Boolean(document.getElementById('filter-all-year')?.checked);
   const monthSelect = document.getElementById('filter-month');
-  monthSelect.disabled = checked;
-  monthSelect.classList.toggle('opacity-40', checked);
+  if (monthSelect) {
+    monthSelect.disabled = checked;
+    monthSelect.classList.toggle('opacity-40', checked);
+  }
   renderAll();
 };
 
 function filterBySelectedPeriod(items) {
-  const year = document.getElementById('filter-year').value;
-  const month = document.getElementById('filter-month').value;
-  const allYear = document.getElementById('filter-all-year').checked;
+  const year = document.getElementById('filter-year')?.value || '2026';
+  const month = document.getElementById('filter-month')?.value || '12';
+  const allYear = Boolean(document.getElementById('filter-all-year')?.checked);
   const start = state.settings.ivaStartDate || '2026-11-21';
 
-  return items.filter(item => {
-    if (!item || !item.date || item.date < start) return false;
+  return (items || []).filter(item => {
+    if (!hasValidDate(item) || item.date < start) return false;
     return allYear ? item.date.startsWith(`${year}-`) : item.date.startsWith(`${year}-${month}`);
   });
 }
@@ -186,8 +246,8 @@ function getNextInstallmentPlan() {
   const now = new Date();
   const daysInCurrentMonth = getDaysInMonth(now.getFullYear(), now.getMonth());
 
-  const upcoming = state.deadlines
-    .filter(d => !d.paid && d.date >= today && Number(d.amount || 0) > 0)
+  const upcoming = (state.deadlines || [])
+    .filter(d => !d.paid && hasValidDate(d) && d.date >= today && Number(d.amount || 0) > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   if (upcoming.length === 0) {
@@ -210,7 +270,7 @@ function getNextInstallmentPlan() {
   const monthQuota = daily * daysInCurrentMonth;
 
   return {
-    title: next.title,
+    title: next.title || 'Rata INPS',
     amount: Number(next.amount),
     dateStr: next.date.split('-').reverse().join('/'),
     daysLeft,
@@ -223,22 +283,24 @@ function getNextInstallmentPlan() {
 function renderAll() {
   if (!currentUser) return;
 
-  const year = document.getElementById('filter-year').value;
-  const month = document.getElementById('filter-month').value;
-  const allYear = document.getElementById('filter-all-year').checked;
+  const year = document.getElementById('filter-year')?.value || '2026';
+  const month = document.getElementById('filter-month')?.value || '12';
+  const allYear = Boolean(document.getElementById('filter-all-year')?.checked);
   const start = state.settings.ivaStartDate || '2026-11-21';
 
-  document.getElementById('dash-filter-label').textContent = allYear
-    ? `Anno ${year} (dal ${start.split('-').reverse().join('/')})`
-    : `${monthsShort[parseInt(month, 10) - 1]} ${year} (dal ${start.split('-').reverse().join('/')})`;
+  const filterLabelEl = document.getElementById('dash-filter-label');
+  if (filterLabelEl) {
+    filterLabelEl.textContent = allYear
+      ? `Anno ${year} (dal ${start.split('-').reverse().join('/')})`
+      : `${monthsShort[Math.max(0, Math.min(11, parseInt(month, 10) - 1))]} ${year} (dal ${start.split('-').reverse().join('/')})`;
+  }
 
   const coeff = Number(state.settings.coeff || 67) / 100;
   const taxRate = Number(state.settings.taxRate || 5) / 100;
-
   const plan = getNextInstallmentPlan();
 
-  const validEarnings = state.earnings.filter(e => e.date && e.date >= start);
-  const validExpenses = state.expenses.filter(e => e.date && e.date >= start);
+  const validEarnings = (state.earnings || []).filter(e => hasValidDate(e) && e.date >= start);
+  const validExpenses = (state.expenses || []).filter(e => hasValidDate(e) && e.date >= start);
 
   const filteredEarnings = filterBySelectedPeriod(validEarnings);
   const filteredExpenses = filterBySelectedPeriod(validExpenses);
@@ -254,7 +316,6 @@ function renderAll() {
   const netReal = gross - totalTaxesAndQuota - expensesTotal;
   const margin = gross > 0 ? ((netReal / gross) * 100).toFixed(1) : '0.0';
 
-  // Salvadanaio mese corrente
   const now = new Date();
   const curYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const curMonthGross = validEarnings
@@ -268,12 +329,15 @@ function renderAll() {
   document.getElementById('save-month-tax').textContent = formatEUR(curMonthTax);
   document.getElementById('save-month-inps').textContent = formatEUR(plan.monthQuota);
 
-  if (plan.dateStr) {
-    document.getElementById('save-month-detail').innerHTML =
-      `Prossima rata: <strong class="text-slate-200">${escapeHTML(plan.title)}</strong> (${formatEUR(plan.amount)} al ${plan.dateStr}) → mancano <strong class="text-amber-300">${plan.daysLeft} giorni</strong> (${formatEUR(plan.daily)}/gg). Mese attuale: <strong class="text-slate-200">${plan.daysInCurrentMonth} giorni</strong> → <strong class="text-amber-300">${formatEUR(plan.monthQuota)}</strong> per la rata.`;
-  } else {
-    document.getElementById('save-month-detail').textContent =
-      `Mese attuale di ${plan.daysInCurrentMonth} giorni (${formatEUR(plan.daily)}/giorno).`;
+  const detailEl = document.getElementById('save-month-detail');
+  if (detailEl) {
+    if (plan.dateStr) {
+      detailEl.innerHTML =
+        `Prossima rata: <strong class="text-slate-200">${escapeHTML(plan.title)}</strong> (${formatEUR(plan.amount)} al ${plan.dateStr}) → mancano <strong class="text-amber-300">${plan.daysLeft} giorni</strong> (${formatEUR(plan.daily)}/gg). Mese attuale: <strong class="text-slate-200">${plan.daysInCurrentMonth} giorni</strong> → <strong class="text-amber-300">${formatEUR(plan.monthQuota)}</strong> per la rata.`;
+    } else {
+      detailEl.textContent =
+        `Mese attuale di ${plan.daysInCurrentMonth} giorni (${formatEUR(plan.daily)}/giorno).`;
+    }
   }
 
   document.getElementById('kpi-gross').textContent = formatEUR(gross);
@@ -299,6 +363,10 @@ function renderAll() {
 }
 
 function renderCharts(earningsList, expensesList, monthInpsQuota, year, month, allYear) {
+  const c1 = document.getElementById('monthlyChart');
+  const c2 = document.getElementById('weekdayChart');
+  if (!c1 || !c2 || typeof Chart === 'undefined') return;
+
   const yms = allYear
     ? Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, '0')}`)
     : [`${year}-${month}`];
@@ -317,9 +385,8 @@ function renderCharts(earningsList, expensesList, monthInpsQuota, year, month, a
     return +(g - (g * coeff) * taxRate - monthInpsQuota - exp).toFixed(2);
   });
 
-  const ctx1 = document.getElementById('monthlyChart').getContext('2d');
   if (monthlyChart) monthlyChart.destroy();
-  monthlyChart = new Chart(ctx1, {
+  monthlyChart = new Chart(c1.getContext('2d'), {
     type: 'bar',
     data: {
       labels: yms.map(ym => `${monthsShort[parseInt(ym.split('-')[1], 10) - 1]} ${ym.split('-')[0]}`),
@@ -350,9 +417,8 @@ function renderCharts(earningsList, expensesList, monthInpsQuota, year, month, a
     dowCnt[idx] += 1;
   });
 
-  const ctx2 = document.getElementById('weekdayChart').getContext('2d');
   if (weekdayChart) weekdayChart.destroy();
-  weekdayChart = new Chart(ctx2, {
+  weekdayChart = new Chart(c2.getContext('2d'), {
     type: 'line',
     data: {
       labels: daysShort,
@@ -379,8 +445,9 @@ function renderCharts(earningsList, expensesList, monthInpsQuota, year, month, a
 
 // CRUD TURNI
 function renderEarningsTable(list) {
-  const sorted = [...list].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = [...(list || [])].sort((a, b) => b.date.localeCompare(a.date));
   const tbody = document.getElementById('earnings-table-body');
+  if (!tbody) return;
   if (sorted.length === 0) {
     tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500 text-xs">Nessun turno registrato.</td></tr>`;
     return;
@@ -406,12 +473,12 @@ function renderEarningsTable(list) {
 document.getElementById('earning-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!currentUser) return;
-  const platform = document.querySelector('input[name="earn-platform"]:checked').value;
+  const platform = document.querySelector('input[name="earn-platform"]:checked')?.value || 'Glovo';
   await db.collection('users').doc(currentUser.uid).collection('earnings').add({
     date: document.getElementById('earn-date').value,
     slot: document.getElementById('earn-slot').value,
     platform,
-    amount: parseFloat(document.getElementById('earn-amount').value),
+    amount: parseFloat(document.getElementById('earn-amount').value) || 0,
     tips: parseFloat(document.getElementById('earn-tips').value) || 0,
     hours: parseFloat(document.getElementById('earn-hours').value) || 1,
     km: parseFloat(document.getElementById('earn-km').value) || 0
@@ -427,8 +494,9 @@ window.deleteEarning = async (id) => {
 
 // CRUD SPESE
 function renderExpensesTable(list) {
-  const sorted = [...list].sort((a, b) => b.date.localeCompare(a.date));
+  const sorted = [...(list || [])].sort((a, b) => b.date.localeCompare(a.date));
   const tbody = document.getElementById('expenses-table-body');
+  if (!tbody) return;
   if (sorted.length === 0) {
     tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500 text-xs">Nessuna spesa registrata.</td></tr>`;
     return;
@@ -455,7 +523,7 @@ document.getElementById('expense-form').addEventListener('submit', async (e) => 
     type: document.getElementById('exp-type').value,
     category: document.getElementById('exp-category').value,
     desc: document.getElementById('exp-desc').value,
-    amount: parseFloat(document.getElementById('exp-amount').value)
+    amount: parseFloat(document.getElementById('exp-amount').value) || 0
   });
   document.getElementById('exp-desc').value = '';
   document.getElementById('exp-amount').value = '';
@@ -470,7 +538,8 @@ window.deleteExpense = async (id) => {
 function renderDeadlines(daysInCurrentMonth) {
   const today = getTodayStr();
   const grid = document.getElementById('tax-deadlines-grid');
-  grid.innerHTML = state.deadlines.map(d => {
+  if (!grid) return;
+  grid.innerHTML = (state.deadlines || []).map(d => {
     const isFuture = d.date >= today && !d.paid;
     const daysLeft = getDaysRemaining(today, d.date);
     const daily = Number(d.amount || 0) / daysLeft;
@@ -498,7 +567,7 @@ function renderDeadlines(daysInCurrentMonth) {
 }
 
 window.openTaxModal = (id) => {
-  const item = state.deadlines.find(d => d.id === id);
+  const item = (state.deadlines || []).find(d => d.id === id);
   if (!item) return;
   document.getElementById('modal-tax-id').value = id;
   document.getElementById('modal-tax-title').textContent = item.title;
@@ -514,7 +583,7 @@ document.getElementById('tax-edit-form').addEventListener('submit', async (e) =>
   if (!currentUser) return;
   const id = document.getElementById('modal-tax-id').value;
   await db.collection('users').doc(currentUser.uid).collection('deadlines').doc(id).set({
-    amount: parseFloat(document.getElementById('modal-tax-actual').value),
+    amount: parseFloat(document.getElementById('modal-tax-actual').value) || 0,
     paid: document.getElementById('modal-tax-paid').checked
   }, { merge: true });
   closeTaxModal();
@@ -536,9 +605,9 @@ document.getElementById('settings-form').addEventListener('submit', async (e) =>
   if (!currentUser) return;
   state.settings = {
     ivaStartDate: document.getElementById('set-iva-start').value || '2026-11-21',
-    coeff: parseFloat(document.getElementById('set-coeff').value),
-    taxRate: parseFloat(document.getElementById('set-tax-rate').value),
-    inpsFixedAnnual: parseFloat(document.getElementById('set-inps-fixed').value)
+    coeff: parseFloat(document.getElementById('set-coeff').value) || 67,
+    taxRate: parseFloat(document.getElementById('set-tax-rate').value) || 5,
+    inpsFixedAnnual: parseFloat(document.getElementById('set-inps-fixed').value) || 2950
   };
   await db.collection('users').doc(currentUser.uid).set({ settings: state.settings }, { merge: true });
   closeSettingsModal();
@@ -547,7 +616,8 @@ document.getElementById('settings-form').addEventListener('submit', async (e) =>
 
 window.switchTab = (tab) => {
   document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
-  document.getElementById(`tab-${tab}`).classList.remove('hidden');
+  const target = document.getElementById(`tab-${tab}`);
+  if (target) target.classList.remove('hidden');
 
   document.querySelectorAll('.nav-btn').forEach(b => {
     b.classList.remove('active');
@@ -566,10 +636,10 @@ window.switchTab = (tab) => {
 
 window.exportCSV = () => {
   let csv = 'Tipo;Data;Categoria;Dettaglio;Importo\n';
-  state.earnings.forEach(e => {
+  (state.earnings || []).forEach(e => {
     csv += `Guadagno;${e.date};${e.platform};${e.slot};${Number(e.amount || 0) + Number(e.tips || 0)}\n`;
   });
-  state.expenses.forEach(e => {
+  (state.expenses || []).forEach(e => {
     csv += `Spesa;${e.date};${e.category};${e.desc};-${e.amount}\n`;
   });
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
