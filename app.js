@@ -44,6 +44,15 @@ const formatEUR = (num) => new Intl.NumberFormat('it-IT', { style: 'currency', c
 const daysItalian = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
 const monthsItalian = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
+function escapeHTML(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 function getTodayDateString() {
   const now = new Date();
   const yyyy = now.getFullYear();
@@ -52,12 +61,25 @@ function getTodayDateString() {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function getDaysInMonth(year, monthIndex0) {
+  return new Date(year, monthIndex0 + 1, 0).getDate();
+}
+
+function getDaysBetweenDates(startDateStr, endDateStr) {
+  const [sy, sm, sd] = startDateStr.split('-').map(Number);
+  const [ey, em, ed] = endDateStr.split('-').map(Number);
+  const utcStart = Date.UTC(sy, sm - 1, sd);
+  const utcEnd = Date.UTC(ey, em - 1, ed);
+  const diffDays = Math.ceil((utcEnd - utcStart) / (1000 * 60 * 60 * 24));
+  return Math.max(1, diffDays);
+}
+
 function formatYearMonthLabel(ym) {
   const [y, m] = ym.split('-');
   return `${monthsItalian[parseInt(m, 10) - 1]} ${y}`;
 }
 
-// Genera uno scadenziario scalabile a partire dall'apertura P.IVA fino a 2 anni avanti
+// Scadenziario scalabile dall'apertura P.IVA fino a 2 anni avanti
 function buildRollingDeadlines() {
   const startStr = state.settings.ivaStartDate || '2026-11-21';
   const startYear = parseInt(startStr.split('-')[0], 10) || 2026;
@@ -197,47 +219,44 @@ async function initUserCloudData(uid) {
 }
 
 // ==========================================
-// 4. MOTORE FISCALE CON RATEIZZAZIONE MENSILE
+// 4. DILAZIONE GIORNALIERA & CALCOLO FISCALE
 // ==========================================
-function calculateMonthsUntilDate(dateStr, referenceDateStr) {
-  const [dueY, dueM] = dateStr.split('-').map(Number);
-  const [refY, refM] = referenceDateStr.split('-').map(Number);
-
-  const monthsDiff = (dueY - refY) * 12 + ((dueM - 1) - (refM - 1));
-  return Math.max(1, monthsDiff);
-}
-
-function calculateMonthlyInstallmentPlan(deadlinesWithEst, inpsMonthlyBase) {
+function calculateDailyDilutionPlan(deadlinesWithEst, inpsMonthlyBase) {
   const todayStr = getTodayDateString();
-  const ivaStart = state.settings.ivaStartDate || '2026-11-21';
-  const refStart = ivaStart > todayStr ? ivaStart : todayStr;
+  const now = new Date();
+  const daysInCurrentMonth = getDaysInMonth(now.getFullYear(), now.getMonth());
 
   const safeMonthlyBase = inpsMonthlyBase > 0
     ? inpsMonthlyBase
     : (Number(state.settings.inpsFixedAnnual || 2950) / 12);
 
-  // Prima rata INPS futura/in corso non ancora pagata a partire da oggi e dall'apertura P.IVA
-  const upcomingInps = (deadlinesWithEst || [])
-    .filter(d => d.type === 'inps_fixed' && !d.paid && d.date >= refStart && Number(d.effective || 0) > 0)
+  const upcoming = (deadlinesWithEst || [])
+    .filter(d => !d.paid && d.date >= todayStr && Number(d.effective || 0) > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
 
-  if (upcomingInps.length === 0) {
+  if (upcoming.length === 0) {
+    const dailyRate = safeMonthlyBase / daysInCurrentMonth;
     return {
-      monthlyInpsAccrual: safeMonthlyBase,
-      monthsLeft: 12,
-      nextTitle: 'Quota INPS fissa mensile',
+      dailyRate,
+      daysLeft: daysInCurrentMonth,
+      daysInCurrentMonth,
+      monthlySaveForInps: dailyRate * daysInCurrentMonth,
+      nextTitle: 'Quota INPS base',
       nextAmount: safeMonthlyBase,
       nextDateStr: ''
     };
   }
 
-  const next = upcomingInps[0];
-  const monthsLeft = calculateMonthsUntilDate(next.date, refStart);
-  const monthlyInpsAccrual = Number(next.effective) / monthsLeft;
+  const next = upcoming[0];
+  const daysLeft = getDaysBetweenDates(todayStr, next.date);
+  const dailyRate = Number(next.effective) / daysLeft;
+  const monthlySaveForInps = dailyRate * daysInCurrentMonth;
 
   return {
-    monthlyInpsAccrual,
-    monthsLeft,
+    dailyRate,
+    daysLeft,
+    daysInCurrentMonth,
+    monthlySaveForInps,
     nextTitle: next.title,
     nextAmount: Number(next.effective),
     nextDateStr: next.date.split('-').reverse().join('/')
@@ -276,7 +295,7 @@ function calculateFiscalMetrics(totalGross) {
 
   const totalEffectiveTaxes = deadlinesWithEst.reduce((acc, d) => acc + d.effective, 0);
   const remainingToPay = deadlinesWithEst.filter(d => !d.paid).reduce((acc, d) => acc + d.effective, 0);
-  const installmentPlan = calculateMonthlyInstallmentPlan(deadlinesWithEst, inpsMonthlyBase);
+  const dilutionPlan = calculateDailyDilutionPlan(deadlinesWithEst, inpsMonthlyBase);
 
   return {
     totalGross,
@@ -287,13 +306,45 @@ function calculateFiscalMetrics(totalGross) {
     remainingToPay,
     deadlinesWithEst,
     inpsMonthlyBase,
-    installmentPlan
+    dilutionPlan
   };
 }
 
 // ==========================================
-// 5. FILTRI TEMPORALI CONTINUATIVI
+// 5. FILTRI COMBINATI (BASE + ANNO/MESE ARRIVO)
 // ==========================================
+function getTargetEndYm() {
+  const y = document.getElementById('filter-target-year').value;
+  const m = document.getElementById('filter-target-month').value;
+  return `${y}-${m}`;
+}
+
+function getFilteredItemsByCombinedFilters(items) {
+  const baseMode = document.getElementById('filter-base-mode').value;
+  const targetYm = getTargetEndYm();
+  const ivaStart = state.settings.ivaStartDate || '2026-11-21';
+  const now = new Date();
+  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+  return items.filter(item => {
+    if (!item || !item.date) return false;
+    if (item.date < ivaStart) return false;
+
+    const itemYm = item.date.slice(0, 7);
+
+    if (baseMode === 'current_month') {
+      return itemYm === currentYm;
+    }
+
+    if (baseMode === 'from_start') {
+      return itemYm <= targetYm;
+    }
+
+    // all_history: tutto lo storico dall'apertura P.IVA (o fino al mese target se impostato su un anno specifico)
+    return true;
+  });
+}
+
 function filterByPeriod(items, period) {
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -307,10 +358,6 @@ function filterByPeriod(items, period) {
     const itemDate = new Date(y, m - 1, d);
     if (period === 'month') {
       return itemDate.getMonth() === now.getMonth() && itemDate.getFullYear() === now.getFullYear();
-    }
-    if (period === 'last30') {
-      const diff = (today - itemDate) / (1000 * 60 * 60 * 24);
-      return diff >= 0 && diff <= 30;
     }
     if (period === 'week') {
       const diff = (today - itemDate) / (1000 * 60 * 60 * 24);
@@ -326,62 +373,57 @@ function filterByPeriod(items, period) {
 function renderAll() {
   if (!currentUser) return;
 
-  const allValidEarnings = state.earnings.filter(e => e.date && e.date >= (state.settings.ivaStartDate || '2026-11-21'));
+  const ivaStart = state.settings.ivaStartDate || '2026-11-21';
+  const allValidEarnings = state.earnings.filter(e => e.date && e.date >= ivaStart);
+  const allValidExpenses = state.expenses.filter(e => e.date && e.date >= ivaStart);
+
   const cumulativeGross = allValidEarnings.reduce((sum, e) => sum + Number(e.amount || 0) + Number(e.tips || 0), 0);
   const fiscal = calculateFiscalMetrics(cumulativeGross);
 
   const coeff = Number(state.settings.coeff || 67) / 100;
   const taxRate = Number(state.settings.taxRate || 5) / 100;
 
+  // Salvadanaio mensile: quota tasse mese + quota INPS basata su giorni rimasti e giorni del mese corrente
   const thisMonthEarnings = filterByPeriod(allValidEarnings, 'month');
   const thisMonthGross = thisMonthEarnings.reduce((sum, e) => sum + Number(e.amount || 0) + Number(e.tips || 0), 0);
   const thisMonthImponibile = thisMonthGross * coeff;
   const thisMonthTaxQuota = thisMonthImponibile * taxRate;
-  const thisMonthInpsQuota = Number(fiscal.installmentPlan.monthlyInpsAccrual || 0);
+
+  const plan = fiscal.dilutionPlan;
+  const thisMonthInpsQuota = Number(plan.monthlySaveForInps || 0);
   const thisMonthTotalToSave = thisMonthTaxQuota + thisMonthInpsQuota;
 
   document.getElementById('save-month-total').textContent = formatEUR(thisMonthTotalToSave);
   document.getElementById('save-month-tax').textContent = formatEUR(thisMonthTaxQuota);
   document.getElementById('save-month-inps').textContent = formatEUR(thisMonthInpsQuota);
+  document.getElementById('save-month-daily-pill').textContent = `${formatEUR(plan.dailyRate)} / giorno`;
 
-  if (fiscal.installmentPlan.nextAmount > 0 && fiscal.installmentPlan.nextDateStr) {
+  if (plan.nextAmount > 0 && plan.nextDateStr) {
     document.getElementById('save-month-next-info').innerHTML =
-      `Prossima rata INPS: <strong class="text-slate-200">${fiscal.installmentPlan.nextTitle}</strong> (${fiscal.installmentPlan.nextDateStr}) da ${formatEUR(fiscal.installmentPlan.nextAmount)} divisa su <strong class="text-amber-300">${fiscal.installmentPlan.monthsLeft} ${fiscal.installmentPlan.monthsLeft === 1 ? 'mese' : 'mesi'}</strong>.`;
+      `Prossima scadenza: <strong class="text-slate-200">${escapeHTML(plan.nextTitle)}</strong> (${formatEUR(plan.nextAmount)} al ${plan.nextDateStr}) → mancano <strong class="text-amber-300">${plan.daysLeft} ${plan.daysLeft === 1 ? 'giorno' : 'giorni'}</strong> (${formatEUR(plan.dailyRate)}/giorno). Questo mese ha <strong class="text-slate-200">${plan.daysInCurrentMonth} giorni</strong> → accantoni <strong class="text-amber-300">${formatEUR(thisMonthInpsQuota)}</strong> di INPS.`;
   } else {
-    document.getElementById('save-month-next-info').textContent = 'Quota fissa INPS mensile calcolata per il mese in corso.';
+    document.getElementById('save-month-next-info').textContent =
+      `Mese corrente di ${plan.daysInCurrentMonth} giorni • Quota INPS su base giornaliera (${formatEUR(plan.dailyRate)}/giorno).`;
   }
 
-  const period = document.getElementById('dash-period').value;
-  const filteredEarnings = filterByPeriod(allValidEarnings, period);
-  const filteredExpenses = filterByPeriod(state.expenses, period);
+  // Applica i filtri combinati
+  const baseMode = document.getElementById('filter-base-mode').value;
+  const targetYm = getTargetEndYm();
+  document.getElementById('dash-filter-summary').textContent =
+    `Filtro attivo: ${baseMode === 'current_month' ? 'Mese Corrente' : baseMode === 'from_start' ? `Dal ${ivaStart.split('-').reverse().join('/')} fino a ${formatYearMonthLabel(targetYm)}` : 'Tutto lo Storico'} • Orizzonte: ${formatYearMonthLabel(targetYm)}`;
+
+  const filteredEarnings = getFilteredItemsByCombinedFilters(allValidEarnings);
+  const filteredExpenses = getFilteredItemsByCombinedFilters(allValidExpenses);
 
   const periodGross = filteredEarnings.reduce((sum, e) => sum + Number(e.amount || 0) + Number(e.tips || 0), 0);
   const periodHours = filteredEarnings.reduce((sum, e) => sum + Number(e.hours || 0), 0);
   const periodKm = filteredEarnings.reduce((sum, e) => sum + Number(e.km || 0), 0);
   const periodExpenses = filteredExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
-  let periodTaxes = 0;
-  let taxesSubLabel = '';
-
-  if (period === 'month') {
-    periodTaxes = thisMonthTotalToSave;
-    taxesSubLabel = `Tasse ${formatEUR(thisMonthTaxQuota)} + Rata INPS ${formatEUR(thisMonthInpsQuota)}`;
-  } else if (period === 'last30') {
-    const t30 = (periodGross * coeff) * taxRate;
-    periodTaxes = t30 + thisMonthInpsQuota;
-    taxesSubLabel = `Tasse 30gg + Rata INPS ${formatEUR(thisMonthInpsQuota)}`;
-  } else if (period === 'week') {
-    const weeklyInps = thisMonthInpsQuota / 4.33;
-    const tWeek = (periodGross * coeff) * taxRate;
-    periodTaxes = tWeek + weeklyInps;
-    taxesSubLabel = `Tasse sett. + quota INPS sett. (${formatEUR(weeklyInps)})`;
-  } else {
-    const activeMonths = getActiveMonthsCount();
-    const proratedInps = thisMonthInpsQuota * activeMonths;
-    const proratedTax = (periodGross * coeff) * taxRate;
-    periodTaxes = proratedInps + proratedTax;
-    taxesSubLabel = `Storico (${activeMonths} ${activeMonths === 1 ? 'mese' : 'mesi'}): INPS ${formatEUR(proratedInps)} + Imposta 5%`;
-  }
+  const activeMonths = getActiveMonthsCount(baseMode, targetYm);
+  const periodInpsAccrual = thisMonthInpsQuota * activeMonths;
+  const periodTaxAccrual = (periodGross * coeff) * taxRate;
+  const periodTaxes = periodInpsAccrual + periodTaxAccrual;
 
   const periodNetReal = periodGross - periodTaxes - periodExpenses;
   const marginPct = periodGross > 0 ? ((periodNetReal / periodGross) * 100).toFixed(1) : '0.0';
@@ -394,7 +436,7 @@ function renderAll() {
   document.getElementById('kpi-margin').textContent = `${marginPct}%`;
 
   document.getElementById('kpi-taxes-total').textContent = formatEUR(periodTaxes);
-  document.getElementById('kpi-taxes-sub').textContent = taxesSubLabel;
+  document.getElementById('kpi-taxes-sub').textContent = `INPS (${activeMonths} ${activeMonths === 1 ? 'mese' : 'mesi'}: ${formatEUR(periodInpsAccrual)}) + Tasse ${formatEUR(periodTaxAccrual)}`;
   document.getElementById('kpi-expenses').textContent = formatEUR(periodExpenses);
 
   const vehicleExpenses = filteredExpenses
@@ -404,18 +446,26 @@ function renderAll() {
 
   computeSmartInsights(allValidEarnings);
   renderPlatformBreakdown(filteredEarnings);
-  renderCharts(allValidEarnings, state.expenses, thisMonthInpsQuota);
+  renderCharts(allValidEarnings, allValidExpenses, thisMonthInpsQuota, targetYm);
   renderEarningsTable(allValidEarnings);
-  renderExpensesTable();
+  renderExpensesTable(allValidExpenses);
   renderTaxesSection(fiscal);
 }
 
-function getActiveMonthsCount() {
-  const now = new Date();
+function getActiveMonthsCount(baseMode, targetYm) {
   const ivaStart = state.settings.ivaStartDate || '2026-11-21';
   const [startY, startM] = ivaStart.split('-').map(Number);
-  const diffMonths = (now.getFullYear() - startY) * 12 + (now.getMonth() - (startM - 1)) + 1;
-  return Math.max(1, diffMonths);
+  const now = new Date();
+  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+  if (baseMode === 'current_month') {
+    return 1;
+  }
+
+  const endYm = baseMode === 'from_start' ? targetYm : (targetYm > currentYm ? targetYm : currentYm);
+  const [endY, endM] = endYm.split('-').map(Number);
+  const diff = (endY - startY) * 12 + (endM - startM) + 1;
+  return Math.max(1, diff);
 }
 
 function computeSmartInsights(earningsList) {
@@ -492,15 +542,16 @@ function renderPlatformBreakdown(earnings) {
   }).join('');
 }
 
-function renderCharts(earningsList, expensesList, monthlyInps) {
+function renderCharts(earningsList, expensesList, monthlyInps, targetYm) {
   const ivaStart = state.settings.ivaStartDate || '2026-11-21';
   const startYm = ivaStart.slice(0, 7);
   const now = new Date();
   const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const endYm = targetYm > currentYm ? targetYm : currentYm;
 
   const ymSet = new Set();
   let [cursorY, cursorM] = startYm.split('-').map(Number);
-  const [endY, endM] = currentYm.split('-').map(Number);
+  const [endY, endM] = endYm.split('-').map(Number);
 
   while (cursorY < endY || (cursorY === endY && cursorM <= endM)) {
     ymSet.add(`${cursorY}-${String(cursorM).padStart(2, '0')}`);
@@ -510,9 +561,6 @@ function renderCharts(earningsList, expensesList, monthlyInps) {
       cursorY += 1;
     }
   }
-
-  earningsList.forEach(e => { if (e.date && e.date >= ivaStart) ymSet.add(e.date.slice(0, 7)); });
-  expensesList.forEach(e => { if (e.date && e.date >= ivaStart) ymSet.add(e.date.slice(0, 7)); });
 
   const sortedYms = Array.from(ymSet).sort();
   const grossByYm = {};
@@ -630,13 +678,13 @@ function renderEarningsTable(baseEarnings = state.earnings) {
     const badgeColor = e.platform === 'Glovo' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-teal-500/15 text-teal-300 border-teal-500/30';
     return `
       <tr class="hover:bg-slate-800/30 transition">
-        <td class="py-3 px-2 text-slate-300 font-medium">${e.date.split('-').reverse().join('/')}</td>
-        <td class="py-3 px-2"><span class="px-2 py-0.5 rounded-md text-xs font-semibold border ${badgeColor}">${e.platform}</span></td>
+        <td class="py-3 px-2 text-slate-300 font-medium">${escapeHTML(e.date.split('-').reverse().join('/'))}</td>
+        <td class="py-3 px-2"><span class="px-2 py-0.5 rounded-md text-xs font-semibold border ${badgeColor}">${escapeHTML(e.platform)}</span></td>
         <td class="py-3 px-2 text-slate-300 text-xs">${e.slot === 'Pranzo' ? '☀️ Pranzo' : '🌙 Cena'}</td>
         <td class="py-3 px-2 text-right font-bold text-white">${formatEUR(tot)} ${e.tips > 0 ? `<span class="text-[10px] text-emerald-400 block">+${formatEUR(e.tips)} mance</span>` : ''}</td>
-        <td class="py-3 px-2 text-right text-xs text-slate-400">${formatEUR(hourly)}/h<span class="block text-[10px]">${e.km || 0} km</span></td>
+        <td class="py-3 px-2 text-right text-xs text-slate-400">${formatEUR(hourly)}/h<span class="block text-[10px]">${Number(e.km || 0)} km</span></td>
         <td class="py-3 px-2 text-center">
-          <button onclick="deleteEarning('${e.id}')" class="text-slate-500 hover:text-rose-400 transition p-1"><i class="fa-solid fa-trash-can"></i></button>
+          <button onclick="deleteEarning('${escapeHTML(e.id)}')" class="text-slate-500 hover:text-rose-400 transition p-1"><i class="fa-solid fa-trash-can"></i></button>
         </td>
       </tr>
     `;
@@ -673,17 +721,17 @@ window.deleteEarning = async (id) => {
   await db.collection('users').doc(currentUser.uid).collection('earnings').doc(id).delete();
 };
 
-function renderExpensesTable() {
+function renderExpensesTable(baseExpenses = state.expenses) {
   const typeFilter = document.getElementById('filter-exp-type').value;
-  let list = [...state.expenses];
+  let list = [...baseExpenses];
   if (typeFilter !== 'all') list = list.filter(e => e.type === typeFilter);
   list.sort((a, b) => b.date.localeCompare(a.date));
 
   const catTotals = {};
-  state.expenses.forEach(e => { catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount || 0); });
+  baseExpenses.forEach(e => { catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount || 0); });
   document.getElementById('expense-category-summary').innerHTML = Object.entries(catTotals).map(([cat, tot]) => `
     <div class="bg-dark-900/80 border border-slate-800 p-3 rounded-xl">
-      <p class="text-[11px] text-slate-400">${cat}</p>
+      <p class="text-[11px] text-slate-400">${escapeHTML(cat)}</p>
       <p class="text-sm font-bold text-rose-400 mt-0.5">${formatEUR(tot)}</p>
     </div>
   `).join('');
@@ -696,13 +744,13 @@ function renderExpensesTable() {
 
   tbody.innerHTML = list.map(e => `
     <tr class="hover:bg-slate-800/30 transition">
-      <td class="py-3 px-2 text-slate-300 text-xs">${e.date.split('-').reverse().join('/')}</td>
-      <td class="py-3 px-2 font-medium text-slate-200 text-xs">${e.category}</td>
-      <td class="py-3 px-2 text-slate-400 text-xs">${e.desc}</td>
-      <td class="py-3 px-2"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${e.type === 'Fissa' ? 'bg-purple-500/15 text-purple-300' : 'bg-slate-800 text-slate-300'}">${e.type}</span></td>
+      <td class="py-3 px-2 text-slate-300 text-xs">${escapeHTML(e.date.split('-').reverse().join('/'))}</td>
+      <td class="py-3 px-2 font-medium text-slate-200 text-xs">${escapeHTML(e.category)}</td>
+      <td class="py-3 px-2 text-slate-400 text-xs">${escapeHTML(e.desc)}</td>
+      <td class="py-3 px-2"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${e.type === 'Fissa' ? 'bg-purple-500/15 text-purple-300' : 'bg-slate-800 text-slate-300'}">${escapeHTML(e.type)}</span></td>
       <td class="py-3 px-2 text-right font-bold text-rose-400">${formatEUR(e.amount)}</td>
       <td class="py-3 px-2 text-center">
-        <button onclick="deleteExpense('${e.id}')" class="text-slate-500 hover:text-rose-400 transition p-1"><i class="fa-solid fa-trash-can"></i></button>
+        <button onclick="deleteExpense('${escapeHTML(e.id)}')" class="text-slate-500 hover:text-rose-400 transition p-1"><i class="fa-solid fa-trash-can"></i></button>
       </td>
     </tr>
   `).join('');
@@ -743,21 +791,21 @@ function renderTaxesSection(fiscal) {
   document.getElementById('tax-imponibile').textContent = formatEUR(fiscal.imponibile);
   document.getElementById('tax-inps-total').textContent = formatEUR(fiscal.estimatedInpsTotal);
   document.getElementById('tax-inps-monthly').textContent = formatEUR(fiscal.inpsMonthlyBase);
-  document.getElementById('tax-inps-monthly-badge').textContent = `${formatEUR(fiscal.inpsMonthlyBase)}/mese`;
   document.getElementById('tax-imposta').textContent = formatEUR(fiscal.estimatedImposta);
   document.getElementById('tax-grand-total').textContent = formatEUR(fiscal.totalEffectiveTaxes);
   document.getElementById('tax-remaining').textContent = formatEUR(fiscal.remainingToPay);
 
   const todayStr = getTodayDateString();
-  const ivaStart = state.settings.ivaStartDate || '2026-11-21';
-  const refStart = ivaStart > todayStr ? ivaStart : todayStr;
+  const now = new Date();
+  const daysInMonth = getDaysInMonth(now.getFullYear(), now.getMonth());
 
   const grid = document.getElementById('tax-deadlines-grid');
   grid.innerHTML = fiscal.deadlinesWithEst.map(d => {
     const isModified = d.actual !== null && d.actual !== undefined;
     const isPast = d.date < todayStr;
-    const monthsLeft = calculateMonthsUntilDate(d.date, refStart);
-    const perMonthQuota = Number(d.effective || 0) / monthsLeft;
+    const daysLeft = getDaysBetweenDates(todayStr, d.date);
+    const dailyQuota = Number(d.effective || 0) / daysLeft;
+    const monthQuota = dailyQuota * daysInMonth;
 
     const statusBadge = d.paid
       ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300"><i class="fa-solid fa-check mr-1"></i>Pagato</span>`
@@ -772,14 +820,14 @@ function renderTaxesSection(fiscal) {
             <span class="text-xs font-semibold text-slate-400"><i class="fa-regular fa-calendar mr-1"></i> ${d.date.split('-').reverse().join('/')}</span>
             ${statusBadge}
           </div>
-          <h4 class="font-bold text-sm text-white">${d.title}</h4>
+          <h4 class="font-bold text-sm text-white">${escapeHTML(d.title)}</h4>
           <div class="mt-3">
             <span class="text-xl font-extrabold ${d.paid ? 'text-emerald-400' : 'text-white'}">${formatEUR(d.effective)}</span>
-            ${(!d.paid && !isPast) ? `<span class="block text-[11px] text-amber-300 mt-0.5">Accantona: <strong>${formatEUR(perMonthQuota)}/mese</strong> (${monthsLeft} ${monthsLeft === 1 ? 'mese' : 'mesi'})</span>` : ''}
+            ${(!d.paid && !isPast) ? `<span class="block text-[11px] text-amber-300 mt-0.5">${formatEUR(dailyQuota)}/giorno su <strong>${daysLeft} gg</strong> • ~<strong>${formatEUR(monthQuota)}</strong>/mese (${daysInMonth} gg)</span>` : ''}
             ${isModified ? `<span class="block text-[10px] text-cyan-400 mt-0.5">Importo F24 rettificato (Stima: ${formatEUR(d.estimated)})</span>` : `<span class="block text-[10px] text-slate-500 mt-0.5">Importo stimato dal software</span>`}
           </div>
         </div>
-        <button onclick="openTaxModal('${d.id}', ${d.estimated})" class="mt-4 w-full py-2 rounded-xl text-xs font-semibold bg-dark-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+        <button onclick="openTaxModal('${escapeHTML(d.id)}', ${Number(d.estimated || 0)})" class="mt-4 w-full py-2 rounded-xl text-xs font-semibold bg-dark-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
           <i class="fa-solid fa-pen-to-square mr-1"></i> Modifica / Segna Pagato
         </button>
       </div>
@@ -789,6 +837,7 @@ function renderTaxesSection(fiscal) {
 
 window.openTaxModal = (id, estimated) => {
   const item = state.taxDeadlines.find(d => d.id === id) || buildRollingDeadlines().find(d => d.id === id);
+  if (!item) return;
   document.getElementById('modal-tax-id').value = id;
   document.getElementById('modal-tax-title').textContent = item.title;
   document.getElementById('modal-tax-est').value = formatEUR(estimated);
@@ -824,8 +873,7 @@ window.resetTaxActual = async () => {
 // 9. IMPOSTAZIONI, NAVIGAZIONE & EXPORT CSV
 // ==========================================
 window.openSettingsModal = () => {
-  const startInput = document.getElementById('set-iva-start');
-  if (startInput) startInput.value = state.settings.ivaStartDate || '2026-11-21';
+  document.getElementById('set-iva-start').value = state.settings.ivaStartDate || '2026-11-21';
   document.getElementById('set-coeff').value = state.settings.coeff;
   document.getElementById('set-tax-rate').value = state.settings.taxRate;
   document.getElementById('set-inps-fixed').value = state.settings.inpsFixedAnnual;
@@ -837,10 +885,7 @@ window.closeSettingsModal = () => document.getElementById('settings-modal').clas
 document.getElementById('settings-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!currentUser) return;
-  const startInput = document.getElementById('set-iva-start');
-  if (startInput && startInput.value) {
-    state.settings.ivaStartDate = startInput.value;
-  }
+  state.settings.ivaStartDate = document.getElementById('set-iva-start').value || '2026-11-21';
   state.settings.coeff = parseFloat(document.getElementById('set-coeff').value);
   state.settings.taxRate = parseFloat(document.getElementById('set-tax-rate').value);
   state.settings.inpsFixedAnnual = parseFloat(document.getElementById('set-inps-fixed').value);
