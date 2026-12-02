@@ -49,7 +49,7 @@ const defaultDeadlinesTemplate = [
 let monthlyChartInstance = null;
 let weekdayChartInstance = null;
 
-const formatEUR = (num) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(num || 0);
+const formatEUR = (num) => new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(Number(num) || 0);
 const daysItalian = ['Domenica', 'Lunedì', 'Martedì', 'Mercoledì', 'Giovedì', 'Venerdì', 'Sabato'];
 const monthsItalian = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
 
@@ -157,54 +157,60 @@ function calculateMonthlyInstallmentPlan(deadlinesWithEst, inpsMonthlyBase) {
   const curY = now.getFullYear();
   const curM = now.getMonth(); // 0..11
 
-  // Cerca la prossima rata INPS non ancora pagata
-  const upcomingInps = deadlinesWithEst
-    .filter(d => d.type === 'inps_fixed' && !d.paid)
+  const safeMonthlyBase = inpsMonthlyBase > 0
+    ? inpsMonthlyBase
+    : (Number(state.settings.inpsFixedAnnual || 2950) / 12);
+
+  const upcomingInps = (deadlinesWithEst || [])
+    .filter(d => d.type === 'inps_fixed' && !d.paid && Number(d.effective || 0) > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
 
   if (upcomingInps.length === 0) {
     return {
-      monthlyInpsAccrual: inpsMonthlyBase,
+      monthlyInpsAccrual: safeMonthlyBase,
       monthsLeft: 1,
-      nextTitle: 'Tutte le rate INPS risultano pagate',
-      nextAmount: 0,
+      nextTitle: 'Quota INPS fissa mensile',
+      nextAmount: safeMonthlyBase,
       nextDateStr: ''
     };
   }
 
   const next = upcomingInps[0];
-  const [dueY, dueM] = next.date.split('-').map(Number); // dueM è 1..12
-
-  // Calcola quanti mesi inclusi restano da questo mese fino al mese di scadenza della rata
+  const [dueY, dueM] = next.date.split('-').map(Number);
   const rawMonthsDiff = (dueY - curY) * 12 + ((dueM - 1) - curM) + 1;
   const monthsLeft = Math.max(1, rawMonthsDiff);
-
-  // Rata mensile da mettere da parte = importo della singola rata / mesi fino alla scadenza
-  const monthlyInpsAccrual = next.effective / monthsLeft;
+  const monthlyInpsAccrual = Number(next.effective) / monthsLeft;
 
   return {
-    monthlyInpsAccrual,
+    monthlyInpsAccrual: monthlyInpsAccrual > 0 ? monthlyInpsAccrual : safeMonthlyBase,
     monthsLeft,
     nextTitle: next.title,
-    nextAmount: next.effective,
+    nextAmount: Number(next.effective),
     nextDateStr: next.date.split('-').reverse().join('/')
   };
 }
 
 function calculateFiscalMetrics(annualGross) {
-  const coeff = state.settings.coeff / 100;
-  const taxRate = state.settings.taxRate / 100;
+  const coeff = Number(state.settings.coeff || 67) / 100;
+  const taxRate = Number(state.settings.taxRate || 5) / 100;
+  const inpsFixedAnnual = Number(state.settings.inpsFixedAnnual || 2950);
+  const inpsThreshold = Number(state.settings.inpsThreshold || 18555);
+  const inpsExcessRate = Number(state.settings.inpsExcessRate || 15.91) / 100;
+
   const imponibile = annualGross * coeff;
+  const fixedQuarterly = inpsFixedAnnual / 4;
+  const inpsMonthlyBase = inpsFixedAnnual / 12;
 
-  const fixedQuarterly = state.settings.inpsFixedAnnual / 4;
-  const inpsMonthlyBase = state.settings.inpsFixedAnnual / 12;
+  const excessBase = Math.max(0, imponibile - inpsThreshold);
+  const inpsVariable = excessBase * inpsExcessRate;
+  const estimatedInpsTotal = inpsFixedAnnual + inpsVariable;
 
-  const excessBase = Math.max(0, imponibile - state.settings.inpsThreshold);
-  const inpsVariable = excessBase * (state.settings.inpsExcessRate / 100);
-  const estimatedInpsTotal = state.settings.inpsFixedAnnual + inpsVariable;
+  const sourceDeadlines = (state.taxDeadlines && state.taxDeadlines.length > 0)
+    ? state.taxDeadlines
+    : defaultDeadlinesTemplate;
 
   let actualOrEstInpsPaid = 0;
-  state.taxDeadlines.forEach(d => {
+  sourceDeadlines.forEach(d => {
     if (d.type === 'inps_fixed') {
       actualOrEstInpsPaid += (d.actual !== null && d.actual !== undefined) ? parseFloat(d.actual) : fixedQuarterly;
     }
@@ -213,12 +219,11 @@ function calculateFiscalMetrics(annualGross) {
   const taxableForImposta = Math.max(0, imponibile - actualOrEstInpsPaid);
   const estimatedImposta = taxableForImposta * taxRate;
 
-  // Aliquota effettiva imposta sul fatturato lordo (es. 67% * 5% = 3,35% al lordo della deduzione INPS)
   const effectiveImpostaOnGross = annualGross > 0
     ? (estimatedImposta / annualGross)
     : (coeff * taxRate);
 
-  const deadlinesWithEst = state.taxDeadlines.map(d => {
+  const deadlinesWithEst = sourceDeadlines.map(d => {
     let est = 0;
     if (d.type === 'inps_fixed') est = fixedQuarterly;
     if (d.type === 'tax_june') est = estimatedImposta * 0.50;
@@ -253,6 +258,7 @@ function filterByPeriod(items, period) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
   return items.filter(item => {
+    if (!item || !item.date) return false;
     const [y, m, d] = item.date.split('-').map(Number);
     const itemDate = new Date(y, m - 1, d);
     if (period === 'month') {
@@ -275,38 +281,39 @@ function filterByPeriod(items, period) {
 // ==========================================
 function renderAll() {
   if (!currentUser) return;
-  const annualGross = state.earnings.reduce((sum, e) => sum + e.amount + (e.tips || 0), 0);
+  const annualGross = state.earnings.reduce((sum, e) => sum + Number(e.amount || 0) + Number(e.tips || 0), 0);
   const fiscal = calculateFiscalMetrics(annualGross);
 
-  // Calcolo specifico per "Questo Mese" (per il Salvadanaio Fisco)
+  const coeff = Number(state.settings.coeff || 67) / 100;
+  const taxRate = Number(state.settings.taxRate || 5) / 100;
+
+  // Salvadanaio mensile: quota fissa INPS sempre presente + quota tasse del mese corrente
   const thisMonthEarnings = filterByPeriod(state.earnings, 'month');
-  const thisMonthGross = thisMonthEarnings.reduce((sum, e) => sum + e.amount + (e.tips || 0), 0);
-  const thisMonthImponibile = thisMonthGross * (state.settings.coeff / 100);
-  const thisMonthInpsQuota = fiscal.installmentPlan.monthlyInpsAccrual;
-  // Tassa stimata del mese: 5% sull'imponibile del mese al netto della quota INPS mensile
-  const thisMonthTaxQuota = Math.max(0, thisMonthImponibile - thisMonthInpsQuota) * (state.settings.taxRate / 100);
+  const thisMonthGross = thisMonthEarnings.reduce((sum, e) => sum + Number(e.amount || 0) + Number(e.tips || 0), 0);
+  const thisMonthImponibile = thisMonthGross * coeff;
+  const thisMonthInpsQuota = Number(fiscal.installmentPlan.monthlyInpsAccrual || 0);
+  const thisMonthTaxQuota = Math.max(0, thisMonthImponibile - thisMonthInpsQuota) * taxRate;
   const thisMonthTotalToSave = thisMonthTaxQuota + thisMonthInpsQuota;
 
   document.getElementById('save-month-total').textContent = formatEUR(thisMonthTotalToSave);
   document.getElementById('save-month-tax').textContent = formatEUR(thisMonthTaxQuota);
   document.getElementById('save-month-inps').textContent = formatEUR(thisMonthInpsQuota);
 
-  if (fiscal.installmentPlan.nextAmount > 0) {
+  if (fiscal.installmentPlan.nextAmount > 0 && fiscal.installmentPlan.nextDateStr) {
     document.getElementById('save-month-next-info').innerHTML =
       `Prossima scadenza: <strong class="text-slate-200">${fiscal.installmentPlan.nextTitle}</strong> (${fiscal.installmentPlan.nextDateStr}) da ${formatEUR(fiscal.installmentPlan.nextAmount)} divisa su <strong class="text-amber-300">${fiscal.installmentPlan.monthsLeft} ${fiscal.installmentPlan.monthsLeft === 1 ? 'mese' : 'mesi'}</strong>.`;
   } else {
-    document.getElementById('save-month-next-info').textContent = 'Tutte le rate INPS annuali risultano già saldate.';
+    document.getElementById('save-month-next-info').textContent = 'Quota fissa INPS mensile calcolata per il mese in corso.';
   }
 
-  // Calcolo per il periodo selezionato nel filtro Dashboard
   const period = document.getElementById('dash-period').value;
   const filteredEarnings = filterByPeriod(state.earnings, period);
   const filteredExpenses = filterByPeriod(state.expenses, period);
 
-  const periodGross = filteredEarnings.reduce((sum, e) => sum + e.amount + (e.tips || 0), 0);
-  const periodHours = filteredEarnings.reduce((sum, e) => sum + (e.hours || 0), 0);
-  const periodKm = filteredEarnings.reduce((sum, e) => sum + (e.km || 0), 0);
-  const periodExpenses = filteredExpenses.reduce((sum, e) => sum + e.amount, 0);
+  const periodGross = filteredEarnings.reduce((sum, e) => sum + Number(e.amount || 0) + Number(e.tips || 0), 0);
+  const periodHours = filteredEarnings.reduce((sum, e) => sum + Number(e.hours || 0), 0);
+  const periodKm = filteredEarnings.reduce((sum, e) => sum + Number(e.km || 0), 0);
+  const periodExpenses = filteredExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
   let periodTaxes = 0;
   let taxesSubLabel = '';
@@ -315,19 +322,18 @@ function renderAll() {
     periodTaxes = thisMonthTotalToSave;
     taxesSubLabel = `Tasse ${formatEUR(thisMonthTaxQuota)} + Rata INPS ${formatEUR(thisMonthInpsQuota)}`;
   } else if (period === 'last30') {
-    const t30 = Math.max(0, (periodGross * (state.settings.coeff / 100)) - thisMonthInpsQuota) * (state.settings.taxRate / 100);
+    const t30 = Math.max(0, (periodGross * coeff) - thisMonthInpsQuota) * taxRate;
     periodTaxes = t30 + thisMonthInpsQuota;
     taxesSubLabel = `Tasse 30gg + 1 mensilità INPS (${formatEUR(thisMonthInpsQuota)})`;
   } else if (period === 'week') {
     const weeklyInps = thisMonthInpsQuota / 4.33;
-    const tWeek = Math.max(0, (periodGross * (state.settings.coeff / 100)) - weeklyInps) * (state.settings.taxRate / 100);
+    const tWeek = Math.max(0, (periodGross * coeff) - weeklyInps) * taxRate;
     periodTaxes = tWeek + weeklyInps;
     taxesSubLabel = `Tasse sett. + quota INPS sett. (${formatEUR(weeklyInps)})`;
   } else {
-    // Anno intero: conta i mesi attivi dall'apertura / primo turno registrato fino al mese corrente
     const activeMonths = getActiveMonthsCount();
     const proratedInps = fiscal.inpsMonthlyBase * activeMonths;
-    const proratedTax = Math.max(0, (periodGross * (state.settings.coeff / 100)) - proratedInps) * (state.settings.taxRate / 100);
+    const proratedTax = Math.max(0, (periodGross * coeff) - proratedInps) * taxRate;
     periodTaxes = proratedInps + proratedTax;
     taxesSubLabel = `INPS (${activeMonths} mesi: ${formatEUR(proratedInps)}) + Imposta 5%`;
   }
@@ -348,7 +354,7 @@ function renderAll() {
 
   const vehicleExpenses = filteredExpenses
     .filter(e => e.category === 'Benzina' || e.category === 'Manutenzione')
-    .reduce((s, e) => s + e.amount, 0);
+    .reduce((s, e) => s + Number(e.amount || 0), 0);
   document.getElementById('kpi-cost-km').textContent = periodKm > 0 ? `${formatEUR(vehicleExpenses / periodKm)}/km` : '€ 0,00/km';
 
   computeSmartInsights();
@@ -361,7 +367,7 @@ function renderAll() {
 
 function getActiveMonthsCount() {
   const now = new Date();
-  const currentMonthIndex = now.getMonth(); // 0..11
+  const currentMonthIndex = now.getMonth();
   const currentYearDates = [
     ...state.earnings.map(e => e.date),
     ...state.expenses.map(e => e.date)
@@ -380,7 +386,7 @@ function computeSmartInsights() {
   state.earnings.forEach(e => {
     const [y, m, d] = e.date.split('-').map(Number);
     const dow = new Date(y, m - 1, d).getDay();
-    dayMap[dow].total += (e.amount + (e.tips || 0));
+    dayMap[dow].total += (Number(e.amount || 0) + Number(e.tips || 0));
     dayMap[dow].count += 1;
   });
 
@@ -394,8 +400,8 @@ function computeSmartInsights() {
 
   const pranzo = state.earnings.filter(e => e.slot === 'Pranzo');
   const cena = state.earnings.filter(e => e.slot === 'Cena');
-  const avgPranzo = pranzo.length ? pranzo.reduce((s, e) => s + e.amount + (e.tips || 0), 0) / pranzo.length : 0;
-  const avgCena = cena.length ? cena.reduce((s, e) => s + e.amount + (e.tips || 0), 0) / cena.length : 0;
+  const avgPranzo = pranzo.length ? pranzo.reduce((s, e) => s + Number(e.amount || 0) + Number(e.tips || 0), 0) / pranzo.length : 0;
+  const avgCena = cena.length ? cena.reduce((s, e) => s + Number(e.amount || 0) + Number(e.tips || 0), 0) / cena.length : 0;
 
   if (avgCena >= avgPranzo) {
     document.getElementById('stat-best-slot').textContent = '🌙 Cena';
@@ -408,7 +414,7 @@ function computeSmartInsights() {
   const monthMap = {};
   state.earnings.forEach(e => {
     const ym = e.date.slice(0, 7);
-    monthMap[ym] = (monthMap[ym] || 0) + e.amount + (e.tips || 0);
+    monthMap[ym] = (monthMap[ym] || 0) + Number(e.amount || 0) + Number(e.tips || 0);
   });
   let bestYm = '', bestMonthTotal = 0;
   Object.entries(monthMap).forEach(([ym, tot]) => {
@@ -416,7 +422,7 @@ function computeSmartInsights() {
   });
   if (bestYm) {
     const [y, m] = bestYm.split('-');
-    document.getElementById('stat-best-month').textContent = `${monthsItalian[parseInt(m) - 1]} ${y}`;
+    document.getElementById('stat-best-month').textContent = `${monthsItalian[parseInt(m, 10) - 1]} ${y}`;
     document.getElementById('stat-best-month-val').textContent = `${formatEUR(bestMonthTotal)} lordi`;
   }
 }
@@ -432,8 +438,8 @@ function renderPlatformBreakdown(earnings) {
   const container = document.getElementById('platform-breakdown');
   container.innerHTML = groups.map(g => {
     const list = earnings.filter(g.filter);
-    const tot = list.reduce((s, e) => s + e.amount + (e.tips || 0), 0);
-    const hrs = list.reduce((s, e) => s + (e.hours || 0), 0);
+    const tot = list.reduce((s, e) => s + Number(e.amount || 0) + Number(e.tips || 0), 0);
+    const hrs = list.reduce((s, e) => s + Number(e.hours || 0), 0);
     const hourly = hrs > 0 ? tot / hrs : 0;
     return `
       <div class="bg-dark-900/80 border border-slate-800 p-4 rounded-xl">
@@ -454,15 +460,15 @@ function renderCharts(inpsMonthlyBase) {
 
   state.earnings.forEach(e => {
     const mIdx = parseInt(e.date.split('-')[1], 10) - 1;
-    grossByMonth[mIdx] += (e.amount + (e.tips || 0));
+    grossByMonth[mIdx] += (Number(e.amount || 0) + Number(e.tips || 0));
   });
   state.expenses.forEach(e => {
     const mIdx = parseInt(e.date.split('-')[1], 10) - 1;
-    expByMonth[mIdx] += e.amount;
+    expByMonth[mIdx] += Number(e.amount || 0);
   });
 
-  const coeff = state.settings.coeff / 100;
-  const taxRate = state.settings.taxRate / 100;
+  const coeff = Number(state.settings.coeff || 67) / 100;
+  const taxRate = Number(state.settings.taxRate || 5) / 100;
 
   const netByMonth = grossByMonth.map((g, i) => {
     if (g === 0 && expByMonth[i] === 0) return 0;
@@ -499,7 +505,7 @@ function renderCharts(inpsMonthlyBase) {
     const [y, m, d] = e.date.split('-').map(Number);
     let dow = new Date(y, m - 1, d).getDay();
     dow = dow === 0 ? 6 : dow - 1;
-    dowTotals[dow] += (e.amount + (e.tips || 0));
+    dowTotals[dow] += (Number(e.amount || 0) + Number(e.tips || 0));
     dowCounts[dow] += 1;
   });
   const dowAverages = dowTotals.map((t, i) => dowCounts[i] > 0 ? +(t / dowCounts[i]).toFixed(2) : 0);
@@ -552,7 +558,7 @@ function renderEarningsTable() {
   }
 
   tbody.innerHTML = list.map(e => {
-    const tot = e.amount + (e.tips || 0);
+    const tot = Number(e.amount || 0) + Number(e.tips || 0);
     const hourly = e.hours > 0 ? tot / e.hours : 0;
     const badgeColor = e.platform === 'Glovo' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-teal-500/15 text-teal-300 border-teal-500/30';
     return `
@@ -607,7 +613,7 @@ function renderExpensesTable() {
   list.sort((a, b) => b.date.localeCompare(a.date));
 
   const catTotals = {};
-  state.expenses.forEach(e => { catTotals[e.category] = (catTotals[e.category] || 0) + e.amount; });
+  state.expenses.forEach(e => { catTotals[e.category] = (catTotals[e.category] || 0) + Number(e.amount || 0); });
   document.getElementById('expense-category-summary').innerHTML = Object.entries(catTotals).map(([cat, tot]) => `
     <div class="bg-dark-900/80 border border-slate-800 p-3 rounded-xl">
       <p class="text-[11px] text-slate-400">${cat}</p>
@@ -684,7 +690,7 @@ function renderTaxesSection(fiscal) {
     const isModified = d.actual !== null && d.actual !== undefined;
     const [dueY, dueM] = d.date.split('-').map(Number);
     const monthsLeft = Math.max(1, (dueY - curY) * 12 + ((dueM - 1) - curM) + 1);
-    const perMonthQuota = d.effective / monthsLeft;
+    const perMonthQuota = Number(d.effective || 0) / monthsLeft;
 
     const statusBadge = d.paid
       ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300"><i class="fa-solid fa-check mr-1"></i>Pagato</span>`
@@ -713,12 +719,12 @@ function renderTaxesSection(fiscal) {
 }
 
 window.openTaxModal = (id, estimated) => {
-  const item = state.taxDeadlines.find(d => d.id === id);
+  const item = state.taxDeadlines.find(d => d.id === id) || defaultDeadlinesTemplate.find(d => d.id === id);
   document.getElementById('modal-tax-id').value = id;
   document.getElementById('modal-tax-title').textContent = item.title;
   document.getElementById('modal-tax-est').value = formatEUR(estimated);
-  document.getElementById('modal-tax-actual').value = (item.actual !== null && item.actual !== undefined) ? item.actual : estimated.toFixed(2);
-  document.getElementById('modal-tax-paid').checked = item.paid;
+  document.getElementById('modal-tax-actual').value = (item.actual !== null && item.actual !== undefined) ? item.actual : Number(estimated).toFixed(2);
+  document.getElementById('modal-tax-paid').checked = Boolean(item.paid);
   document.getElementById('tax-modal').classList.remove('hidden');
 };
 
@@ -728,20 +734,20 @@ document.getElementById('tax-edit-form').addEventListener('submit', async (e) =>
   e.preventDefault();
   if (!currentUser) return;
   const id = document.getElementById('modal-tax-id').value;
-  await db.collection('users').doc(currentUser.uid).collection('deadlines').doc(id).update({
+  await db.collection('users').doc(currentUser.uid).collection('deadlines').doc(id).set({
     actual: parseFloat(document.getElementById('modal-tax-actual').value),
     paid: document.getElementById('modal-tax-paid').checked
-  });
+  }, { merge: true });
   closeTaxModal();
 });
 
 window.resetTaxActual = async () => {
   if (!currentUser) return;
   const id = document.getElementById('modal-tax-id').value;
-  await db.collection('users').doc(currentUser.uid).collection('deadlines').doc(id).update({
+  await db.collection('users').doc(currentUser.uid).collection('deadlines').doc(id).set({
     actual: null,
     paid: false
-  });
+  }, { merge: true });
   closeTaxModal();
 };
 
