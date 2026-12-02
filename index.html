@@ -128,44 +128,38 @@
           </div>
 
           <!-- Filtri Combinati: Base / Storico + Anno e Mese di Arrivo / Anno Seguente -->
+          <!-- Filtri Semplici: Anno, Mese + Checkbox Tutto l'Anno -->
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex items-center gap-1.5 bg-dark-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
-              <span class="text-[11px] text-slate-400 font-medium">Base:</span>
-              <select id="filter-base-mode" onchange="renderAll()" class="bg-transparent text-xs sm:text-sm text-slate-200 focus:outline-none">
-                <option value="current_month" selected>Mese Corrente</option>
-                <option value="all_history">Tutto lo Storico (dal 21/11/2026)</option>
-                <option value="from_start">Dal 21/11/2026 fino a...</option>
-              </select>
-            </div>
+            <select id="filter-year" onchange="renderAll()" class="bg-dark-900 border border-slate-700 text-xs sm:text-sm rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+              <option value="2026" selected>2026</option>
+              <option value="2027">2027</option>
+              <option value="2028">2028</option>
+            </select>
 
-            <div class="flex items-center gap-1.5 bg-dark-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
-              <span class="text-[11px] text-emerald-400 font-medium">Orizzonte:</span>
-              <select id="filter-target-year" onchange="renderAll()" class="bg-transparent text-xs sm:text-sm text-slate-200 focus:outline-none">
-                <option value="2026">2026</option>
-                <option value="2027" selected>2027 (Anno Seguente)</option>
-                <option value="2028">2028</option>
-              </select>
-              <select id="filter-target-month" onchange="renderAll()" class="bg-transparent text-xs sm:text-sm text-slate-200 focus:outline-none">
-                <option value="01">Gen</option>
-                <option value="02" selected>Feb</option>
-                <option value="03">Mar</option>
-                <option value="04">Apr</option>
-                <option value="05">Mag</option>
-                <option value="06">Giu</option>
-                <option value="07">Lug</option>
-                <option value="08">Ago</option>
-                <option value="09">Set</option>
-                <option value="10">Ott</option>
-                <option value="11">Nov</option>
-                <option value="12">Dic</option>
-              </select>
-            </div>
+            <select id="filter-month" onchange="renderAll()" class="bg-dark-900 border border-slate-700 text-xs sm:text-sm rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
+              <option value="01">Gennaio</option>
+              <option value="02">Febbraio</option>
+              <option value="03">Marzo</option>
+              <option value="04">Aprile</option>
+              <option value="05">Maggio</option>
+              <option value="06">Giugno</option>
+              <option value="07">Luglio</option>
+              <option value="08">Agosto</option>
+              <option value="09">Settembre</option>
+              <option value="10">Ottobre</option>
+              <option value="11">Novembre</option>
+              <option value="12" selected>Dicembre</option>
+            </select>
+
+            <label class="flex items-center gap-2 bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-xs sm:text-sm text-slate-200 cursor-pointer select-none">
+              <input type="checkbox" id="filter-all-year" onchange="toggleAllYearFilter()" class="w-4 h-4 accent-emerald-500 rounded" />
+              <span>Tutto l'anno</span>
+            </label>
 
             <button onclick="switchTab('earnings')" class="bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-semibold text-sm px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-lg shadow-emerald-500/20">
               <i class="fa-solid fa-plus"></i> Turno
             </button>
           </div>
-        </div>
 
         <!-- SALVADANAIO MENSILE (DILAZIONE GIORNALIERA + GIORNI DEL MESE + TASSE) -->
         <div class="bg-gradient-to-r from-amber-500/15 via-dark-800 to-dark-800 border border-amber-500/35 p-5 rounded-2xl shadow-lg">
