@@ -27,7 +27,7 @@
           }
         }
       }
-    }
+    };
   </script>
 </head>
 <body class="bg-dark-900 text-slate-100 antialiased min-h-screen flex flex-col">
@@ -41,7 +41,7 @@
         </div>
         <div>
           <h1 class="font-bold text-xl tracking-tight text-white">RiderFlow <span class="text-emerald-400">P.IVA</span></h1>
-          <p class="text-xs text-slate-400">Accesso riservato Cloud</p>
+          <p class="text-xs text-slate-400">Archivio Storico Cloud • Dal 21/11/2026</p>
         </div>
       </div>
 
@@ -80,7 +80,7 @@
             <h1 class="font-bold text-lg tracking-tight leading-none">RiderFlow <span class="text-emerald-400">P.IVA</span></h1>
             <p class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-              Forfettario 5% • Cloud Sync
+              Forfettario 5% • Storico Continuativo
             </p>
           </div>
         </div>
@@ -121,25 +121,53 @@
 
       <!-- ==================== TAB 1: DASHBOARD ==================== -->
       <section id="tab-dashboard" class="tab-content space-y-6">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-dark-800/60 p-4 rounded-2xl border border-slate-800/80">
+        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-dark-800/60 p-4 rounded-2xl border border-slate-800/80">
           <div>
-            <h2 class="text-lg font-bold text-white">Riepilogo Finanziario</h2>
-            <p class="text-xs text-slate-400">Netto reale mensile con rateizzazione contributi INPS e accantonamento tasse.</p>
+            <h2 class="text-lg font-bold text-white">Riepilogo Finanziario & Archivio</h2>
+            <p class="text-xs text-slate-400" id="dash-filter-summary">Dilazione giornaliera sui giorni mancanti e analisi sull'intervallo selezionato.</p>
           </div>
-          <div class="flex items-center gap-2">
-            <select id="dash-period" onchange="renderAll()" class="bg-dark-900 border border-slate-700 text-sm rounded-xl px-3.5 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
-              <option value="month" selected>Questo Mese</option>
-              <option value="last30">Ultimi 30 Giorni</option>
-              <option value="week">Ultimi 7 Giorni</option>
-              <option value="all">Anno Corrente (Tutto)</option>
-            </select>
+
+          <!-- Filtri Combinati: Base / Storico + Anno e Mese di Arrivo / Anno Seguente -->
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5 bg-dark-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
+              <span class="text-[11px] text-slate-400 font-medium">Base:</span>
+              <select id="filter-base-mode" onchange="renderAll()" class="bg-transparent text-xs sm:text-sm text-slate-200 focus:outline-none">
+                <option value="current_month" selected>Mese Corrente</option>
+                <option value="all_history">Tutto lo Storico (dal 21/11/2026)</option>
+                <option value="from_start">Dal 21/11/2026 fino a...</option>
+              </select>
+            </div>
+
+            <div class="flex items-center gap-1.5 bg-dark-900 border border-slate-700 rounded-xl px-2.5 py-1.5">
+              <span class="text-[11px] text-emerald-400 font-medium">Orizzonte:</span>
+              <select id="filter-target-year" onchange="renderAll()" class="bg-transparent text-xs sm:text-sm text-slate-200 focus:outline-none">
+                <option value="2026">2026</option>
+                <option value="2027" selected>2027 (Anno Seguente)</option>
+                <option value="2028">2028</option>
+              </select>
+              <select id="filter-target-month" onchange="renderAll()" class="bg-transparent text-xs sm:text-sm text-slate-200 focus:outline-none">
+                <option value="01">Gen</option>
+                <option value="02" selected>Feb</option>
+                <option value="03">Mar</option>
+                <option value="04">Apr</option>
+                <option value="05">Mag</option>
+                <option value="06">Giu</option>
+                <option value="07">Lug</option>
+                <option value="08">Ago</option>
+                <option value="09">Set</option>
+                <option value="10">Ott</option>
+                <option value="11">Nov</option>
+                <option value="12">Dic</option>
+              </select>
+            </div>
+
             <button onclick="switchTab('earnings')" class="bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-semibold text-sm px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-lg shadow-emerald-500/20">
               <i class="fa-solid fa-plus"></i> Turno
             </button>
           </div>
         </div>
 
-        <!-- SALVADANAIO MENSILE (DA METTERE DA PARTE QUESTO MESE) -->
+        <!-- SALVADANAIO MENSILE (DILAZIONE GIORNALIERA + GIORNI DEL MESE + TASSE) -->
         <div class="bg-gradient-to-r from-amber-500/15 via-dark-800 to-dark-800 border border-amber-500/35 p-5 rounded-2xl shadow-lg">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div class="flex items-start gap-3.5">
@@ -147,25 +175,28 @@
                 <i class="fa-solid fa-piggy-bank"></i>
               </div>
               <div>
-                <div class="flex items-center gap-2">
+                <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Salvadanaio Fisco • Questo Mese</span>
+                  <span id="save-month-daily-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">
+                    € 0,00 / giorno
+                  </span>
                 </div>
                 <p class="text-sm text-slate-300 mt-1">
-                  Questo mese devi mettere da parte <strong class="text-amber-300 text-base" id="save-month-total">€ 0,00</strong> per arrivare pronto alle prossime scadenze.
+                  Questo mese devi mettere da parte <strong class="text-amber-300 text-base" id="save-month-total">€ 0,00</strong>.
                 </p>
-                <p class="text-[11px] text-slate-400 mt-1" id="save-month-next-info">
-                  Calcolato su quota tasse del mese + rata INPS spalmata fino alla scadenza.
+                <p class="text-xs text-slate-400 mt-1" id="save-month-next-info">
+                  Calcolo sui giorni mancanti alla scadenza e sui giorni del mese corrente.
                 </p>
               </div>
             </div>
 
             <div class="grid grid-cols-2 sm:flex items-center gap-3 shrink-0">
               <div class="bg-dark-900/90 border border-slate-800 px-3.5 py-2.5 rounded-xl">
-                <span class="block text-[10px] uppercase text-slate-400">Quota Tasse (5%)</span>
+                <span class="block text-[10px] uppercase text-slate-400">Quota Tasse Mese</span>
                 <span class="text-sm font-bold text-white" id="save-month-tax">€ 0,00</span>
               </div>
               <div class="bg-dark-900/90 border border-slate-800 px-3.5 py-2.5 rounded-xl">
-                <span class="block text-[10px] uppercase text-slate-400">Quota Rata INPS</span>
+                <span class="block text-[10px] uppercase text-slate-400">Quota INPS Mese</span>
                 <span class="text-sm font-bold text-amber-400" id="save-month-inps">€ 0,00</span>
               </div>
             </div>
@@ -204,7 +235,7 @@
             </div>
             <div class="text-2xl font-extrabold text-amber-400" id="kpi-taxes-total">€ 0,00</div>
             <div class="mt-2 text-xs text-slate-400" id="kpi-taxes-sub">
-              INPS rateizzato + Imposta 5%
+              INPS dilazionato + Imposta 5%
             </div>
           </div>
 
@@ -261,8 +292,8 @@
           <div class="glass-card p-5 rounded-2xl lg:col-span-2">
             <div class="flex items-center justify-between mb-4">
               <div>
-                <h3 class="font-bold text-sm text-white">Andamento Mensile: Lordo vs Netto Reale</h3>
-                <p class="text-xs text-slate-400">Calcolato sottraendo tasse mensili, rata INPS mensile e spese del mese</p>
+                <h3 class="font-bold text-sm text-white">Storico Mensile: Lordo vs Netto Reale</h3>
+                <p class="text-xs text-slate-400">Linea del tempo continuativa fino all'Anno/Mese selezionato</p>
               </div>
             </div>
             <div class="h-64">
@@ -361,12 +392,12 @@
           <div class="glass-card p-6 rounded-2xl lg:col-span-2 flex flex-col">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <div>
-                <h2 class="text-lg font-bold text-white">Storico Turni</h2>
+                <h2 class="text-lg font-bold text-white">Archivio Storico Turni</h2>
                 <p class="text-xs text-slate-400">Filtra per periodo, fascia o piattaforma</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <select id="filter-earn-period" onchange="renderEarningsTable()" class="bg-dark-900 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200">
-                  <option value="all">Tutti i periodi</option>
+                  <option value="all">Tutto lo storico</option>
                   <option value="month">Questo mese</option>
                   <option value="week">Ultimi 7 giorni</option>
                 </select>
@@ -496,8 +527,8 @@
               <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 mb-2">
                 <i class="fa-solid fa-scale-balanced"></i> Regime Forfettario 5% • Camera di Commercio (INPS -35%)
               </span>
-              <h2 class="text-xl font-bold text-white">Simulatore Fiscale & Rateizzazione Mensile</h2>
-              <p class="text-xs text-slate-400">Calcolo su coefficiente <strong class="text-slate-200">67%</strong> con INPS spalmato su 12 mesi (<strong id="tax-inps-monthly-badge" class="text-amber-300">€ 245,83/mese</strong>).</p>
+              <h2 class="text-xl font-bold text-white">Simulatore Fiscale & Dilazione Giornaliera</h2>
+              <p class="text-xs text-slate-400">Calcolo su coefficiente <strong class="text-slate-200">67%</strong> con rata divisa per i giorni mancanti alla scadenza.</p>
             </div>
             <button onclick="openSettingsModal()" class="text-xs bg-dark-900 hover:bg-slate-800 border border-slate-700 text-slate-300 px-3.5 py-2 rounded-xl transition flex items-center gap-2 self-start">
               <i class="fa-solid fa-gear"></i> Modifica Parametri INPS / Aliquota
@@ -524,7 +555,7 @@
             </div>
 
             <div class="bg-gradient-to-br from-amber-500/15 to-orange-500/10 p-4 rounded-xl border border-amber-500/30">
-              <p class="text-xs text-amber-300 font-medium">Totale Annuo F24</p>
+              <p class="text-xs text-amber-300 font-medium">Totale F24 Previsto</p>
               <p class="text-2xl font-extrabold text-amber-400 mt-1" id="tax-grand-total">€ 0,00</p>
               <p class="text-[11px] text-amber-200/70 mt-1">Residuo da versare: <strong id="tax-remaining">€ 0,00</strong></p>
             </div>
@@ -535,7 +566,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
             <div>
               <h3 class="text-lg font-bold text-white">Scadenziario F24 & Rettifica Importi Reali</h3>
-              <p class="text-xs text-slate-400">Quando il commercialista ti invia l'F24 effettivo, clicca su <strong class="text-emerald-400">Modifica / Segna Pagato</strong>: l'accantonamento mensile si adatterà in automatico.</p>
+              <p class="text-xs text-slate-400">Quando ricevi l'F24 effettivo, clicca su <strong class="text-emerald-400">Modifica / Segna Pagato</strong>: la quota giornaliera e mensile si aggiorna subito.</p>
             </div>
           </div>
 
@@ -580,7 +611,7 @@
         </div>
         <div>
           <label class="block text-xs font-medium text-emerald-400 mb-1">Importo Reale F24 (€)</label>
-          <input type="number" step="0.01" min="0" id="modal-tax-actual" required class="w-full bg-dark-900 border border-emerald-500/50 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
+          <input type="number" step="any" min="0" id="modal-tax-actual" required class="w-full bg-dark-900 border border-emerald-500/50 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
         </div>
         <div class="flex items-center gap-2 pt-1">
           <input type="checkbox" id="modal-tax-paid" class="w-4 h-4 accent-emerald-500 rounded" />
@@ -603,6 +634,10 @@
       </div>
       <form id="settings-form" class="space-y-4">
         <div>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Data Apertura Partita IVA</label>
+          <input type="date" id="set-iva-start" value="2026-11-21" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
+        </div>
+        <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Coefficiente Redditività (%)</label>
           <input type="number" step="any" id="set-coeff" value="67" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
         </div>
@@ -616,7 +651,6 @@
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Quota Fissa INPS Annuale (già ridotta del 35%) (€)</label>
           <input type="number" step="any" id="set-inps-fixed" value="2950" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
-          <p class="text-[11px] text-slate-500 mt-1">Spalmata su 12 mesi (es. € 2.950 / 12 = € 245,83/mese) o sulle singole rate F24.</p>
         </div>
         <div>
           <label class="block text-xs font-medium text-slate-400 mb-1">Soglia Minimale Reddito INPS (€)</label>
