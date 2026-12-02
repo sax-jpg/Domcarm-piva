@@ -3,13 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>RiderFlow P.IVA — Gestione Finanziaria</title>
+  <title>RiderFlow P.IVA</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
   <script>
     tailwind.config = {
@@ -21,8 +19,7 @@
             dark: {
               900: '#0a0e17',
               800: '#111827',
-              700: '#1f2937',
-              600: '#374151'
+              700: '#1f2937'
             }
           }
         }
@@ -32,16 +29,16 @@
 </head>
 <body class="bg-dark-900 text-slate-100 antialiased min-h-screen flex flex-col">
 
-  <!-- SCHERMATA DI LOGIN -->
+  <!-- LOGIN -->
   <div id="login-screen" class="fixed inset-0 z-50 bg-dark-900 flex items-center justify-center p-4">
     <div class="w-full max-w-md bg-dark-800 border border-slate-800 rounded-3xl p-8 shadow-2xl">
       <div class="flex items-center gap-3 mb-6">
-        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-dark-900 font-extrabold text-2xl shadow-lg shadow-emerald-500/20">
+        <div class="w-11 h-11 rounded-2xl bg-emerald-500 flex items-center justify-center text-dark-900 font-extrabold text-xl">
           <i class="fa-solid fa-motorcycle"></i>
         </div>
         <div>
-          <h1 class="font-bold text-xl tracking-tight text-white">RiderFlow <span class="text-emerald-400">P.IVA</span></h1>
-          <p class="text-xs text-slate-400">Archivio Storico Cloud • Dal 21/11/2026</p>
+          <h1 class="font-bold text-xl text-white">RiderFlow <span class="text-emerald-400">P.IVA</span></h1>
+          <p class="text-xs text-slate-400">Forfettario 5% • Dal 21/11/2026</p>
         </div>
       </div>
 
@@ -58,77 +55,68 @@
         </div>
         <p id="login-error" class="text-xs text-rose-400 hidden"></p>
         <button type="submit" id="login-btn"
-          class="w-full bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-bold py-3 rounded-xl transition shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-2">
-          <span>Accedi al Gestionale</span>
+          class="w-full bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-bold py-3 rounded-xl transition flex items-center justify-center gap-2">
+          <span>Accedi</span>
           <i class="fa-solid fa-arrow-right"></i>
         </button>
       </form>
     </div>
   </div>
 
-  <!-- APP PRINCIPALE -->
+  <!-- APP -->
   <div id="app-shell" class="hidden flex-col min-h-screen">
 
-    <!-- Top Navigation Bar -->
-    <header class="sticky top-0 z-30 bg-dark-900/85 backdrop-blur-md border-b border-slate-800/80">
+    <header class="sticky top-0 z-30 bg-dark-900/90 backdrop-blur-md border-b border-slate-800">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
         <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-dark-900 font-extrabold text-lg shadow-lg shadow-emerald-500/20">
+          <div class="w-9 h-9 rounded-xl bg-emerald-500 flex items-center justify-center text-dark-900 font-extrabold text-lg">
             <i class="fa-solid fa-motorcycle"></i>
           </div>
           <div>
-            <h1 class="font-bold text-lg tracking-tight leading-none">RiderFlow <span class="text-emerald-400">P.IVA</span></h1>
-            <p class="text-[11px] text-slate-400 mt-0.5 flex items-center gap-1.5">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block"></span>
-              Forfettario 5% • Storico Continuativo
-            </p>
+            <h1 class="font-bold text-lg leading-none">RiderFlow <span class="text-emerald-400">P.IVA</span></h1>
+            <p class="text-[11px] text-slate-400 mt-0.5">Partita IVA dal 21/11/2026</p>
           </div>
         </div>
 
-        <!-- Desktop Nav -->
-        <nav class="hidden md:flex items-center gap-1 bg-dark-800/90 p-1 rounded-xl border border-slate-800">
-          <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn active px-4 py-1.5 rounded-lg text-sm font-medium transition-all flex items-center gap-2">
+        <nav class="hidden md:flex items-center gap-1 bg-dark-800 p-1 rounded-xl border border-slate-800">
+          <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn active px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2">
             <i class="fa-solid fa-chart-pie"></i> Panoramica
           </button>
-          <button onclick="switchTab('earnings')" id="nav-earnings" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all flex items-center gap-2">
-            <i class="fa-solid fa-wallet"></i> Guadagni & Turni
+          <button onclick="switchTab('earnings')" id="nav-earnings" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white flex items-center gap-2">
+            <i class="fa-solid fa-wallet"></i> Turni
           </button>
-          <button onclick="switchTab('expenses')" id="nav-expenses" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all flex items-center gap-2">
-            <i class="fa-solid fa-gas-pump"></i> Spese & Fissi
+          <button onclick="switchTab('expenses')" id="nav-expenses" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white flex items-center gap-2">
+            <i class="fa-solid fa-gas-pump"></i> Spese
           </button>
-          <button onclick="switchTab('taxes')" id="nav-taxes" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white transition-all flex items-center gap-2">
-            <i class="fa-solid fa-landmark"></i> Tasse & Scadenze
+          <button onclick="switchTab('taxes')" id="nav-taxes" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium text-slate-400 hover:text-white flex items-center gap-2">
+            <i class="fa-solid fa-landmark"></i> Scadenze
           </button>
         </nav>
 
-        <!-- Actions -->
         <div class="flex items-center gap-2">
-          <button onclick="exportCSV()" title="Esporta CSV per Commercialista" class="p-2 text-slate-400 hover:text-emerald-400 bg-dark-800 hover:bg-dark-700 rounded-lg border border-slate-800 transition">
-            <i class="fa-solid fa-file-csv text-base"></i>
+          <button onclick="exportCSV()" title="Esporta CSV" class="p-2 text-slate-400 hover:text-emerald-400 bg-dark-800 rounded-lg border border-slate-800">
+            <i class="fa-solid fa-file-csv"></i>
           </button>
-          <button onclick="openSettingsModal()" title="Parametri Fiscali" class="p-2 text-slate-400 hover:text-white bg-dark-800 hover:bg-dark-700 rounded-lg border border-slate-800 transition">
-            <i class="fa-solid fa-sliders text-base"></i>
+          <button onclick="openSettingsModal()" title="Impostazioni" class="p-2 text-slate-400 hover:text-white bg-dark-800 rounded-lg border border-slate-800">
+            <i class="fa-solid fa-sliders"></i>
           </button>
-          <button onclick="logoutUser()" title="Esci" class="p-2 text-slate-400 hover:text-rose-400 bg-dark-800 hover:bg-dark-700 rounded-lg border border-slate-800 transition">
-            <i class="fa-solid fa-right-from-bracket text-base"></i>
+          <button onclick="logoutUser()" title="Esci" class="p-2 text-slate-400 hover:text-rose-400 bg-dark-800 rounded-lg border border-slate-800">
+            <i class="fa-solid fa-right-from-bracket"></i>
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Main Content Container -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
 
-      <!-- ==================== TAB 1: DASHBOARD ==================== -->
+      <!-- PANORAMICA -->
       <section id="tab-dashboard" class="tab-content space-y-6">
-        <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-4 bg-dark-800/60 p-4 rounded-2xl border border-slate-800/80">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-dark-800/70 p-4 rounded-2xl border border-slate-800">
           <div>
-            <h2 class="text-lg font-bold text-white">Riepilogo Finanziario & Archivio</h2>
-            <p class="text-xs text-slate-400" id="dash-filter-summary">Dilazione giornaliera sui giorni mancanti e analisi sull'intervallo selezionato.</p>
+            <h2 class="text-lg font-bold text-white">Riepilogo Finanziario</h2>
+            <p class="text-xs text-slate-400" id="dash-filter-label">Archivio dal 21/11/2026</p>
           </div>
 
-          <!-- Filtri Combinati: Base / Storico + Anno e Mese di Arrivo / Anno Seguente -->
-          <!-- Filtri Semplici: Anno, Mese + Checkbox Tutto l'Anno -->
           <div class="flex flex-wrap items-center gap-2">
             <select id="filter-year" onchange="renderAll()" class="bg-dark-900 border border-slate-700 text-xs sm:text-sm rounded-xl px-3 py-2 text-slate-200 focus:outline-none focus:border-emerald-500">
               <option value="2026" selected>2026</option>
@@ -156,181 +144,110 @@
               <span>Tutto l'anno</span>
             </label>
 
-            <button onclick="switchTab('earnings')" class="bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-semibold text-sm px-4 py-2 rounded-xl transition flex items-center gap-1.5 shadow-lg shadow-emerald-500/20">
+            <button onclick="switchTab('earnings')" class="bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-semibold text-sm px-4 py-2 rounded-xl transition flex items-center gap-1.5">
               <i class="fa-solid fa-plus"></i> Turno
             </button>
           </div>
+        </div>
 
-        <!-- SALVADANAIO MENSILE (DILAZIONE GIORNALIERA + GIORNI DEL MESE + TASSE) -->
-        <div class="bg-gradient-to-r from-amber-500/15 via-dark-800 to-dark-800 border border-amber-500/35 p-5 rounded-2xl shadow-lg">
+        <!-- SALVADANAIO MENSILE -->
+        <div class="bg-dark-800 border border-amber-500/35 p-5 rounded-2xl">
           <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div class="flex items-start gap-3.5">
-              <div class="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl shrink-0 mt-0.5">
+              <div class="w-11 h-11 rounded-xl bg-amber-500/20 text-amber-400 flex items-center justify-center text-xl shrink-0">
                 <i class="fa-solid fa-piggy-bank"></i>
               </div>
               <div>
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Salvadanaio Fisco • Questo Mese</span>
-                  <span id="save-month-daily-pill" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">
+                  <span id="save-daily-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-semibold">
                     € 0,00 / giorno
                   </span>
                 </div>
                 <p class="text-sm text-slate-300 mt-1">
                   Questo mese devi mettere da parte <strong class="text-amber-300 text-base" id="save-month-total">€ 0,00</strong>.
                 </p>
-                <p class="text-xs text-slate-400 mt-1" id="save-month-next-info">
-                  Calcolo sui giorni mancanti alla scadenza e sui giorni del mese corrente.
-                </p>
+                <p class="text-xs text-slate-400 mt-1" id="save-month-detail">—</p>
               </div>
             </div>
 
             <div class="grid grid-cols-2 sm:flex items-center gap-3 shrink-0">
-              <div class="bg-dark-900/90 border border-slate-800 px-3.5 py-2.5 rounded-xl">
-                <span class="block text-[10px] uppercase text-slate-400">Quota Tasse Mese</span>
+              <div class="bg-dark-900 border border-slate-800 px-3.5 py-2.5 rounded-xl">
+                <span class="block text-[10px] uppercase text-slate-400">Quota Tasse (5%)</span>
                 <span class="text-sm font-bold text-white" id="save-month-tax">€ 0,00</span>
               </div>
-              <div class="bg-dark-900/90 border border-slate-800 px-3.5 py-2.5 rounded-xl">
-                <span class="block text-[10px] uppercase text-slate-400">Quota INPS Mese</span>
+              <div class="bg-dark-900 border border-slate-800 px-3.5 py-2.5 rounded-xl">
+                <span class="block text-[10px] uppercase text-slate-400">Quota Rata Mese</span>
                 <span class="text-sm font-bold text-amber-400" id="save-month-inps">€ 0,00</span>
               </div>
             </div>
           </div>
         </div>
 
-        <!-- KPI Cards -->
+        <!-- KPI -->
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="glass-card p-5 rounded-2xl">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Fatturato Lordo</span>
-              <span class="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-400 flex items-center justify-center"><i class="fa-solid fa-euro-sign"></i></span>
-            </div>
-            <div class="text-2xl font-extrabold text-white" id="kpi-gross">€ 0,00</div>
-            <div class="mt-2 flex items-center gap-2 text-xs text-slate-400">
-              <span id="kpi-shifts-count">0 turni</span> • <span id="kpi-hourly" class="text-blue-400 font-medium">€ 0,00/h</span>
+            <span class="text-xs font-medium text-slate-400 uppercase">Fatturato Lordo</span>
+            <div class="text-2xl font-extrabold text-white mt-2" id="kpi-gross">€ 0,00</div>
+            <div class="mt-2 text-xs text-slate-400">
+              <span id="kpi-shifts">0 turni</span> • <span id="kpi-hourly" class="text-blue-400">€ 0,00/h</span>
             </div>
           </div>
 
-          <div class="glass-card p-5 rounded-2xl border-emerald-500/30 relative overflow-hidden">
-            <div class="absolute -right-4 -top-4 w-20 h-20 bg-emerald-500/10 rounded-full blur-xl"></div>
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-medium text-emerald-400 uppercase tracking-wider">Netto Reale in Tasca</span>
-              <span class="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center"><i class="fa-solid fa-sack-dollar"></i></span>
-            </div>
-            <div class="text-2xl font-extrabold text-emerald-400" id="kpi-net-real">€ 0,00</div>
+          <div class="glass-card p-5 rounded-2xl border-emerald-500/30">
+            <span class="text-xs font-medium text-emerald-400 uppercase">Netto Reale</span>
+            <div class="text-2xl font-extrabold text-emerald-400 mt-2" id="kpi-net">€ 0,00</div>
             <div class="mt-2 text-xs text-slate-400">
-              Margine reale: <span id="kpi-margin" class="text-emerald-300 font-semibold">0%</span> del lordo
+              Margine: <span id="kpi-margin" class="text-emerald-300 font-semibold">0.0%</span>
             </div>
           </div>
 
           <div class="glass-card p-5 rounded-2xl">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Quota Tasse + INPS</span>
-              <span class="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-400 flex items-center justify-center"><i class="fa-solid fa-building-columns"></i></span>
-            </div>
-            <div class="text-2xl font-extrabold text-amber-400" id="kpi-taxes-total">€ 0,00</div>
-            <div class="mt-2 text-xs text-slate-400" id="kpi-taxes-sub">
-              INPS dilazionato + Imposta 5%
-            </div>
+            <span class="text-xs font-medium text-slate-400 uppercase">Tasse + Rata</span>
+            <div class="text-2xl font-extrabold text-amber-400 mt-2" id="kpi-taxes">€ 0,00</div>
+            <div class="mt-2 text-xs text-slate-400" id="kpi-taxes-sub">—</div>
           </div>
 
           <div class="glass-card p-5 rounded-2xl">
-            <div class="flex items-center justify-between mb-3">
-              <span class="text-xs font-medium text-slate-400 uppercase tracking-wider">Spese & Costi Fissi</span>
-              <span class="w-8 h-8 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center"><i class="fa-solid fa-receipt"></i></span>
-            </div>
-            <div class="text-2xl font-extrabold text-rose-400" id="kpi-expenses">€ 0,00</div>
+            <span class="text-xs font-medium text-slate-400 uppercase">Spese</span>
+            <div class="text-2xl font-extrabold text-rose-400 mt-2" id="kpi-expenses">€ 0,00</div>
             <div class="mt-2 text-xs text-slate-400">
-              Costo mezzo: <span id="kpi-cost-km" class="text-rose-300 font-medium">€ 0,00/km</span>
+              Costo mezzo: <span id="kpi-cost-km" class="text-rose-300">€ 0,00/km</span>
             </div>
           </div>
         </div>
 
-        <!-- Smart Insights -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div class="bg-gradient-to-br from-dark-800 to-dark-800/40 border border-slate-800 p-4 rounded-2xl flex items-center gap-4">
-            <div class="w-12 h-12 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center text-xl shrink-0">
-              <i class="fa-solid fa-calendar-star"></i>
-            </div>
-            <div>
-              <p class="text-xs text-slate-400">Giorno più redditizio</p>
-              <p class="text-base font-bold text-white" id="stat-best-day">—</p>
-              <p class="text-[11px] text-purple-400" id="stat-best-day-avg">Media € 0,00 / turno</p>
-            </div>
-          </div>
-
-          <div class="bg-gradient-to-br from-dark-800 to-dark-800/40 border border-slate-800 p-4 rounded-2xl flex items-center gap-4">
-            <div class="w-12 h-12 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center text-xl shrink-0">
-              <i class="fa-solid fa-sun"></i>
-            </div>
-            <div>
-              <p class="text-xs text-slate-400">Fascia Oraria Top</p>
-              <p class="text-base font-bold text-white" id="stat-best-slot">—</p>
-              <p class="text-[11px] text-cyan-400" id="stat-best-slot-detail">Pranzo vs Cena</p>
-            </div>
-          </div>
-
-          <div class="bg-gradient-to-br from-dark-800 to-dark-800/40 border border-slate-800 p-4 rounded-2xl flex items-center gap-4">
-            <div class="w-12 h-12 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-xl shrink-0">
-              <i class="fa-solid fa-trophy"></i>
-            </div>
-            <div>
-              <p class="text-xs text-slate-400">Mese Record</p>
-              <p class="text-base font-bold text-white" id="stat-best-month">—</p>
-              <p class="text-[11px] text-emerald-400" id="stat-best-month-val">€ 0,00 lordi</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Charts -->
+        <!-- GRAFICI -->
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="glass-card p-5 rounded-2xl lg:col-span-2">
-            <div class="flex items-center justify-between mb-4">
-              <div>
-                <h3 class="font-bold text-sm text-white">Storico Mensile: Lordo vs Netto Reale</h3>
-                <p class="text-xs text-slate-400">Linea del tempo continuativa fino all'Anno/Mese selezionato</p>
-              </div>
-            </div>
+            <h3 class="font-bold text-sm text-white mb-4">Lordo vs Netto</h3>
             <div class="h-64">
               <canvas id="monthlyChart"></canvas>
             </div>
           </div>
-
           <div class="glass-card p-5 rounded-2xl">
-            <div class="mb-4">
-              <h3 class="font-bold text-sm text-white">Rendimento per Giorno</h3>
-              <p class="text-xs text-slate-400">Media guadagno per giorno della settimana</p>
-            </div>
+            <h3 class="font-bold text-sm text-white mb-4">Media per Giorno</h3>
             <div class="h-64">
               <canvas id="weekdayChart"></canvas>
             </div>
           </div>
         </div>
-
-        <!-- Platform Breakdown -->
-        <div class="glass-card p-5 rounded-2xl">
-          <h3 class="font-bold text-sm text-white mb-4">Confronto Piattaforme & Fasce Orarie</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="platform-breakdown"></div>
-        </div>
       </section>
 
-      <!-- ==================== TAB 2: GUADAGNI & TURNI ==================== -->
+      <!-- TURNI -->
       <section id="tab-earnings" class="tab-content hidden space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="glass-card p-6 rounded-2xl h-fit">
-            <h2 class="text-lg font-bold text-white mb-1 flex items-center gap-2">
-              <i class="fa-solid fa-circle-plus text-emerald-400"></i> Registra Turno
-            </h2>
-            <p class="text-xs text-slate-400 mb-5">Inserisci i guadagni divisi per pranzo o cena.</p>
-
+            <h2 class="text-lg font-bold text-white mb-4">Nuovo Turno</h2>
             <form id="earning-form" class="space-y-4">
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-xs font-medium text-slate-400 mb-1">Data</label>
-                  <input type="date" id="earn-date" required class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  <input type="date" id="earn-date" required class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
                 </div>
                 <div>
                   <label class="block text-xs font-medium text-slate-400 mb-1">Fascia</label>
-                  <select id="earn-slot" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500">
+                  <select id="earn-slot" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
                     <option value="Pranzo">☀️ Pranzo</option>
                     <option value="Cena">🌙 Cena</option>
                   </select>
@@ -342,13 +259,13 @@
                 <div class="grid grid-cols-2 gap-3">
                   <label class="cursor-pointer">
                     <input type="radio" name="earn-platform" value="Glovo" checked class="peer sr-only" />
-                    <div class="text-center py-2.5 rounded-xl border border-slate-700 bg-dark-900 peer-checked:border-amber-400 peer-checked:bg-amber-500/10 peer-checked:text-amber-300 font-semibold text-sm transition">
+                    <div class="text-center py-2.5 rounded-xl border border-slate-700 bg-dark-900 peer-checked:border-amber-400 peer-checked:text-amber-300 font-semibold text-sm">
                       Glovo
                     </div>
                   </label>
                   <label class="cursor-pointer">
                     <input type="radio" name="earn-platform" value="Deliveroo" class="peer sr-only" />
-                    <div class="text-center py-2.5 rounded-xl border border-slate-700 bg-dark-900 peer-checked:border-teal-400 peer-checked:bg-teal-500/10 peer-checked:text-teal-300 font-semibold text-sm transition">
+                    <div class="text-center py-2.5 rounded-xl border border-slate-700 bg-dark-900 peer-checked:border-teal-400 peer-checked:text-teal-300 font-semibold text-sm">
                       Deliveroo
                     </div>
                   </label>
@@ -357,57 +274,34 @@
 
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-xs font-medium text-slate-400 mb-1">Compenso App (€)</label>
-                  <input type="number" step="0.01" min="0" id="earn-amount" required placeholder="45.50" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  <label class="block text-xs font-medium text-slate-400 mb-1">Compenso (€)</label>
+                  <input type="number" step="0.01" min="0" id="earn-amount" required class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
                 </div>
                 <div>
                   <label class="block text-xs font-medium text-slate-400 mb-1">Mance (€)</label>
-                  <input type="number" step="0.01" min="0" id="earn-tips" value="0" placeholder="3.00" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  <input type="number" step="0.01" min="0" id="earn-tips" value="0" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
                 </div>
               </div>
 
               <div class="grid grid-cols-2 gap-3">
                 <div>
-                  <label class="block text-xs font-medium text-slate-400 mb-1">Ore Lavorate</label>
-                  <input type="number" step="0.5" min="0.5" id="earn-hours" value="3" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  <label class="block text-xs font-medium text-slate-400 mb-1">Ore</label>
+                  <input type="number" step="0.5" min="0.5" id="earn-hours" value="3" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-400 mb-1">KM Percorsi</label>
-                  <input type="number" step="1" min="0" id="earn-km" value="35" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-500" />
+                  <label class="block text-xs font-medium text-slate-400 mb-1">KM</label>
+                  <input type="number" step="1" min="0" id="earn-km" value="30" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
                 </div>
               </div>
 
-              <button type="submit" id="btn-save-earning" class="w-full bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-bold py-2.5 rounded-xl transition shadow-lg shadow-emerald-500/20">
-                Salva Turno su Cloud
+              <button type="submit" id="btn-save-earning" class="w-full bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-bold py-2.5 rounded-xl transition">
+                Salva Turno
               </button>
             </form>
           </div>
 
-          <div class="glass-card p-6 rounded-2xl lg:col-span-2 flex flex-col">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
-              <div>
-                <h2 class="text-lg font-bold text-white">Archivio Storico Turni</h2>
-                <p class="text-xs text-slate-400">Filtra per periodo, fascia o piattaforma</p>
-              </div>
-              <div class="flex flex-wrap items-center gap-2">
-                <select id="filter-earn-period" onchange="renderEarningsTable()" class="bg-dark-900 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200">
-                  <option value="all">Tutto lo storico</option>
-                  <option value="month">Questo mese</option>
-                  <option value="week">Ultimi 7 giorni</option>
-                </select>
-                <select id="filter-earn-slot" onchange="renderEarningsTable()" class="bg-dark-900 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200">
-                  <option value="all">Pranzo + Cena</option>
-                  <option value="Pranzo">Solo Pranzo</option>
-                  <option value="Cena">Solo Cena</option>
-                </select>
-                <select id="filter-earn-platform" onchange="renderEarningsTable()" class="bg-dark-900 border border-slate-700 text-xs rounded-lg px-2.5 py-1.5 text-slate-200">
-                  <option value="all">Tutte le App</option>
-                  <option value="Glovo">Glovo</option>
-                  <option value="Deliveroo">Deliveroo</option>
-                </select>
-              </div>
-            </div>
-
+          <div class="glass-card p-6 rounded-2xl lg:col-span-2">
+            <h2 class="text-lg font-bold text-white mb-4">Storico Turni</h2>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
@@ -415,9 +309,9 @@
                     <th class="py-3 px-2">Data</th>
                     <th class="py-3 px-2">App</th>
                     <th class="py-3 px-2">Fascia</th>
-                    <th class="py-3 px-2 text-right">Lordo + Mance</th>
+                    <th class="py-3 px-2 text-right">Lordo</th>
                     <th class="py-3 px-2 text-right">Resa</th>
-                    <th class="py-3 px-2 text-center">Azioni</th>
+                    <th class="py-3 px-2 text-center">Elimina</th>
                   </tr>
                 </thead>
                 <tbody id="earnings-table-body" class="divide-y divide-slate-800/60 text-sm"></tbody>
@@ -427,73 +321,56 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 3: SPESE & COSTI FISSI ==================== -->
+      <!-- SPESE -->
       <section id="tab-expenses" class="tab-content hidden space-y-6">
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
           <div class="glass-card p-6 rounded-2xl h-fit">
-            <h2 class="text-lg font-bold text-white mb-1 flex items-center gap-2">
-              <i class="fa-solid fa-gas-pump text-rose-400"></i> Registra Spesa
-            </h2>
-            <p class="text-xs text-slate-400 mb-5">Benzina, manutenzione, attrezzatura o costi fissi (commercialista).</p>
-
+            <h2 class="text-lg font-bold text-white mb-4">Nuova Spesa</h2>
             <form id="expense-form" class="space-y-4">
               <div class="grid grid-cols-2 gap-3">
                 <div>
                   <label class="block text-xs font-medium text-slate-400 mb-1">Data</label>
-                  <input type="date" id="exp-date" required class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500" />
+                  <input type="date" id="exp-date" required class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
                 </div>
                 <div>
-                  <label class="block text-xs font-medium text-slate-400 mb-1">Tipologia</label>
-                  <select id="exp-type" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500">
-                    <option value="Variabile">Spesa Operativa</option>
-                    <option value="Fissa">Spesa Fissa P.IVA</option>
+                  <label class="block text-xs font-medium text-slate-400 mb-1">Tipo</label>
+                  <select id="exp-type" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                    <option value="Variabile">Operativa</option>
+                    <option value="Fissa">Fissa</option>
                   </select>
                 </div>
               </div>
 
               <div>
                 <label class="block text-xs font-medium text-slate-400 mb-1">Categoria</label>
-                <select id="exp-category" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500">
-                  <option value="Benzina">⛽ Benzina / Carburante</option>
-                  <option value="Manutenzione">🔧 Gomme / Tagliando / Meccanico</option>
-                  <option value="Commercialista">📊 Commercialista / Consulenza</option>
-                  <option value="Assicurazione">🛡️ Assicurazione / Bollo</option>
-                  <option value="Attrezzatura">🎒 Zaino / Abbigliamento / Telefono</option>
-                  <option value="Altro">📦 Altro P.IVA</option>
+                <select id="exp-category" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
+                  <option value="Benzina">Benzina</option>
+                  <option value="Manutenzione">Manutenzione</option>
+                  <option value="Commercialista">Commercialista</option>
+                  <option value="Assicurazione">Assicurazione</option>
+                  <option value="Attrezzatura">Attrezzatura</option>
+                  <option value="Altro">Altro</option>
                 </select>
               </div>
 
               <div>
                 <label class="block text-xs font-medium text-slate-400 mb-1">Descrizione</label>
-                <input type="text" id="exp-desc" required placeholder="Es. Pieno SH 350, Cambio gomma posteriore..." class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500" />
+                <input type="text" id="exp-desc" required class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
               </div>
 
               <div>
                 <label class="block text-xs font-medium text-slate-400 mb-1">Importo (€)</label>
-                <input type="number" step="0.01" min="0.01" id="exp-amount" required placeholder="15.00" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-rose-500" />
+                <input type="number" step="0.01" min="0.01" id="exp-amount" required class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
               </div>
 
-              <button type="submit" id="btn-save-expense" class="w-full bg-rose-500 hover:bg-rose-400 text-white font-bold py-2.5 rounded-xl transition shadow-lg shadow-rose-500/20">
-                Aggiungi Spesa su Cloud
+              <button type="submit" id="btn-save-expense" class="w-full bg-rose-500 hover:bg-rose-400 text-white font-bold py-2.5 rounded-xl transition">
+                Salva Spesa
               </button>
             </form>
           </div>
 
-          <div class="glass-card p-6 rounded-2xl lg:col-span-2 space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h2 class="text-lg font-bold text-white">Registro Uscite & Costi Fissi</h2>
-                <p class="text-xs text-slate-400">Nel forfettario non si scaricano fiscalmente, ma riducono il tuo guadagno netto reale.</p>
-              </div>
-              <select id="filter-exp-type" onchange="renderExpensesTable()" class="bg-dark-900 border border-slate-700 text-xs rounded-lg px-3 py-1.5 text-slate-200">
-                <option value="all">Tutte le spese</option>
-                <option value="Variabile">Solo Operative (Benzina, Gomme...)</option>
-                <option value="Fissa">Solo Fisse (Commercialista, Bollo...)</option>
-              </select>
-            </div>
-
-            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3" id="expense-category-summary"></div>
-
+          <div class="glass-card p-6 rounded-2xl lg:col-span-2">
+            <h2 class="text-lg font-bold text-white mb-4">Storico Spese</h2>
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse">
                 <thead>
@@ -503,7 +380,7 @@
                     <th class="py-3 px-2">Descrizione</th>
                     <th class="py-3 px-2">Tipo</th>
                     <th class="py-3 px-2 text-right">Importo</th>
-                    <th class="py-3 px-2 text-center">Azioni</th>
+                    <th class="py-3 px-2 text-center">Elimina</th>
                   </tr>
                 </thead>
                 <tbody id="expenses-table-body" class="divide-y divide-slate-800/60 text-sm"></tbody>
@@ -513,65 +390,26 @@
         </div>
       </section>
 
-      <!-- ==================== TAB 4: TASSE & SCADENZE ==================== -->
+      <!-- SCADENZE -->
       <section id="tab-taxes" class="tab-content hidden space-y-6">
-        <div class="glass-card p-6 rounded-2xl border-amber-500/20">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+        <div class="glass-card p-6 rounded-2xl">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
             <div>
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/15 text-amber-300 mb-2">
-                <i class="fa-solid fa-scale-balanced"></i> Regime Forfettario 5% • Camera di Commercio (INPS -35%)
-              </span>
-              <h2 class="text-xl font-bold text-white">Simulatore Fiscale & Dilazione Giornaliera</h2>
-              <p class="text-xs text-slate-400">Calcolo su coefficiente <strong class="text-slate-200">67%</strong> con rata divisa per i giorni mancanti alla scadenza.</p>
+              <h2 class="text-lg font-bold text-white">Scadenze & Rate</h2>
+              <p class="text-xs text-slate-400">Puoi modificare l'importo esatto di ogni rata o segnarla come pagata.</p>
             </div>
-            <button onclick="openSettingsModal()" class="text-xs bg-dark-900 hover:bg-slate-800 border border-slate-700 text-slate-300 px-3.5 py-2 rounded-xl transition flex items-center gap-2 self-start">
-              <i class="fa-solid fa-gear"></i> Modifica Parametri INPS / Aliquota
+            <button onclick="openSettingsModal()" class="text-xs bg-dark-900 hover:bg-slate-800 border border-slate-700 text-slate-300 px-3.5 py-2 rounded-xl">
+              Parametri Fiscali
             </button>
           </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-dark-900/90 p-4 rounded-xl border border-slate-800">
-              <p class="text-xs text-slate-400">Imponibile Lordo (67%)</p>
-              <p class="text-xl font-bold text-white mt-1" id="tax-imponibile">€ 0,00</p>
-              <p class="text-[11px] text-slate-500 mt-1">Su fatturato di <span id="tax-fatturato">€ 0,00</span></p>
-            </div>
-
-            <div class="bg-dark-900/90 p-4 rounded-xl border border-slate-800">
-              <p class="text-xs text-slate-400">Contributi INPS Annui</p>
-              <p class="text-xl font-bold text-amber-400 mt-1" id="tax-inps-total">€ 0,00</p>
-              <p class="text-[11px] text-slate-500 mt-1">Quota base: <span id="tax-inps-monthly">€ 245,83</span> / mese</p>
-            </div>
-
-            <div class="bg-dark-900/90 p-4 rounded-xl border border-slate-800">
-              <p class="text-xs text-slate-400">Imposta Sostitutiva (5%)</p>
-              <p class="text-xl font-bold text-amber-400 mt-1" id="tax-imposta">€ 0,00</p>
-              <p class="text-[11px] text-slate-500 mt-1">Dedotti i contributi INPS</p>
-            </div>
-
-            <div class="bg-gradient-to-br from-amber-500/15 to-orange-500/10 p-4 rounded-xl border border-amber-500/30">
-              <p class="text-xs text-amber-300 font-medium">Totale F24 Previsto</p>
-              <p class="text-2xl font-extrabold text-amber-400 mt-1" id="tax-grand-total">€ 0,00</p>
-              <p class="text-[11px] text-amber-200/70 mt-1">Residuo da versare: <strong id="tax-remaining">€ 0,00</strong></p>
-            </div>
-          </div>
-        </div>
-
-        <div class="glass-card p-6 rounded-2xl">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
-            <div>
-              <h3 class="text-lg font-bold text-white">Scadenziario F24 & Rettifica Importi Reali</h3>
-              <p class="text-xs text-slate-400">Quando ricevi l'F24 effettivo, clicca su <strong class="text-emerald-400">Modifica / Segna Pagato</strong>: la quota giornaliera e mensile si aggiorna subito.</p>
-            </div>
-          </div>
-
           <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="tax-deadlines-grid"></div>
         </div>
       </section>
 
     </main>
 
-    <!-- Mobile Bottom Navigation -->
-    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-dark-900/95 backdrop-blur-lg border-t border-slate-800 flex justify-around py-2 z-40">
+    <!-- MOBILE NAV -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 bg-dark-900/95 border-t border-slate-800 flex justify-around py-2 z-40">
       <button onclick="switchTab('dashboard')" id="mob-dashboard" class="mob-btn active flex flex-col items-center gap-1 text-[11px] font-medium text-emerald-400">
         <i class="fa-solid fa-chart-pie text-base"></i> Home
       </button>
@@ -582,53 +420,46 @@
         <i class="fa-solid fa-gas-pump text-base"></i> Spese
       </button>
       <button onclick="switchTab('taxes')" id="mob-taxes" class="mob-btn flex flex-col items-center gap-1 text-[11px] font-medium text-slate-400">
-        <i class="fa-solid fa-landmark text-base"></i> Tasse
+        <i class="fa-solid fa-landmark text-base"></i> Scadenze
       </button>
     </nav>
 
   </div>
 
-  <!-- MODAL: RETTIFICA IMPORTO TASSE F24 -->
-  <div id="tax-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-dark-800 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+  <!-- MODAL SCADENZA -->
+  <div id="tax-modal" class="fixed inset-0 z-50 hidden bg-black/70 flex items-center justify-center p-4">
+    <div class="bg-dark-800 border border-slate-700 rounded-2xl max-w-md w-full p-6">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="font-bold text-lg text-white" id="modal-tax-title">Aggiorna Scadenza F24</h3>
-        <button onclick="closeTaxModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <h3 class="font-bold text-lg text-white" id="modal-tax-title">Modifica Scadenza</h3>
+        <button onclick="closeTaxModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      <p class="text-xs text-slate-400 mb-4" id="modal-tax-desc">Inserisci l'importo esatto riportato sull'F24 del commercialista.</p>
-
       <form id="tax-edit-form" class="space-y-4">
         <input type="hidden" id="modal-tax-id" />
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Stima Software (€)</label>
-          <input type="text" id="modal-tax-est" disabled class="w-full bg-dark-900/60 border border-slate-800 rounded-xl px-3 py-2 text-sm text-slate-400" />
+          <label class="block text-xs font-medium text-emerald-400 mb-1">Importo Rata (€)</label>
+          <input type="number" step="any" min="0" id="modal-tax-actual" required class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
         </div>
-        <div>
-          <label class="block text-xs font-medium text-emerald-400 mb-1">Importo Reale F24 (€)</label>
-          <input type="number" step="any" min="0" id="modal-tax-actual" required class="w-full bg-dark-900 border border-emerald-500/50 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-emerald-400" />
-        </div>
-        <div class="flex items-center gap-2 pt-1">
+        <div class="flex items-center gap-2">
           <input type="checkbox" id="modal-tax-paid" class="w-4 h-4 accent-emerald-500 rounded" />
-          <label for="modal-tax-paid" class="text-sm text-slate-200">Segna questo F24 come già pagato</label>
+          <label for="modal-tax-paid" class="text-sm text-slate-200">Pagata</label>
         </div>
-        <div class="flex justify-end gap-2 pt-3">
-          <button type="button" onclick="resetTaxActual()" class="px-3 py-2 rounded-xl text-xs font-medium text-slate-400 hover:text-white">Ripristina Stima</button>
-          <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-bold text-sm px-5 py-2 rounded-xl transition">Salva Importo</button>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-bold text-sm px-5 py-2 rounded-xl">Salva</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- MODAL: IMPOSTAZIONI FISCALI -->
-  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="bg-dark-800 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+  <!-- MODAL IMPOSTAZIONI -->
+  <div id="settings-modal" class="fixed inset-0 z-50 hidden bg-black/70 flex items-center justify-center p-4">
+    <div class="bg-dark-800 border border-slate-700 rounded-2xl max-w-md w-full p-6">
       <div class="flex items-center justify-between mb-4">
-        <h3 class="font-bold text-lg text-white">Parametri Regime Forfettario</h3>
-        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark text-lg"></i></button>
+        <h3 class="font-bold text-lg text-white">Parametri P.IVA</h3>
+        <button onclick="closeSettingsModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <form id="settings-form" class="space-y-4">
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Data Apertura Partita IVA</label>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Data Apertura P.IVA</label>
           <input type="date" id="set-iva-start" value="2026-11-21" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
         </div>
         <div>
@@ -636,28 +467,18 @@
           <input type="number" step="any" id="set-coeff" value="67" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Aliquota Imposta Sostitutiva (%)</label>
-          <select id="set-tax-rate" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white">
-            <option value="5">5% (Startup / Primi 5 anni)</option>
-            <option value="15">15% (Ordinario)</option>
-          </select>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Aliquota Tassa (%)</label>
+          <input type="number" step="any" id="set-tax-rate" value="5" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
         </div>
         <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Quota Fissa INPS Annuale (già ridotta del 35%) (€)</label>
+          <label class="block text-xs font-medium text-slate-400 mb-1">Quota INPS Fissa Annua (€)</label>
           <input type="number" step="any" id="set-inps-fixed" value="2950" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
         </div>
-        <div>
-          <label class="block text-xs font-medium text-slate-400 mb-1">Soglia Minimale Reddito INPS (€)</label>
-          <input type="number" step="any" id="set-inps-threshold" value="18555" class="w-full bg-dark-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white" />
-        </div>
-        <div class="flex justify-end gap-2 pt-3">
-          <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-bold text-sm py-2.5 rounded-xl transition">Salva su Cloud</button>
-        </div>
+        <button type="submit" class="w-full bg-emerald-500 hover:bg-emerald-400 text-dark-900 font-bold text-sm py-2.5 rounded-xl">Salva</button>
       </form>
     </div>
   </div>
 
-  <!-- Firebase SDK -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
