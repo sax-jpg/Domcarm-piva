@@ -115,10 +115,20 @@ auth.onAuthStateChanged(async (user) => {
 });
 
 async function loadUserData(uid) {
-  const userRef = db.collection('users').doc(uid);
-  const snap = await userRef.get();
-  if (snap.exists && snap.data().settings) {
-    state.settings = { ...state.settings, ...snap.data().settings };
+  const deadRef = userRef.collection('deadlines');
+  const deadSnap = await deadRef.get();
+
+  // Se i documenti esistenti sono del vecchio formato (senza campo "amount"), li sostituisce con quelli nuovi
+  const hasOldFormat = deadSnap.docs.some(d => d.data().amount === undefined);
+
+  if (deadSnap.empty || hasOldFormat) {
+    const batch = db.batch();
+    deadSnap.docs.forEach(doc => batch.delete(doc.ref));
+    getDefaultDeadlines(state.settings.inpsFixedAnnual).forEach(item => {
+      batch.set(deadRef.doc(item.id), item);
+    });
+    await batch.commit();
+  }
   }
 
   unsubEarnings = userRef.collection('earnings').onSnapshot((s) => {
