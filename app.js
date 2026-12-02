@@ -311,37 +311,31 @@ function calculateFiscalMetrics(totalGross) {
 }
 
 // ==========================================
-// 5. FILTRI COMBINATI (BASE + ANNO/MESE ARRIVO)
+// 5. FILTRI ANNO, MESE E CHECKBOX TUTTO L'ANNO
 // ==========================================
-function getTargetEndYm() {
-  const y = document.getElementById('filter-target-year').value;
-  const m = document.getElementById('filter-target-month').value;
-  return `${y}-${m}`;
-}
+window.toggleAllYearFilter = () => {
+  const allYearChecked = document.getElementById('filter-all-year').checked;
+  const monthSelect = document.getElementById('filter-month');
+  monthSelect.disabled = allYearChecked;
+  monthSelect.classList.toggle('opacity-40', allYearChecked);
+  monthSelect.classList.toggle('cursor-not-allowed', allYearChecked);
+  renderAll();
+};
 
-function getFilteredItemsByCombinedFilters(items) {
-  const baseMode = document.getElementById('filter-base-mode').value;
-  const targetYm = getTargetEndYm();
+function filterBySelectedYearMonth(items) {
+  const year = document.getElementById('filter-year').value;
+  const month = document.getElementById('filter-month').value;
+  const allYear = document.getElementById('filter-all-year').checked;
   const ivaStart = state.settings.ivaStartDate || '2026-11-21';
-  const now = new Date();
-  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
 
   return items.filter(item => {
     if (!item || !item.date) return false;
     if (item.date < ivaStart) return false;
 
-    const itemYm = item.date.slice(0, 7);
-
-    if (baseMode === 'current_month') {
-      return itemYm === currentYm;
+    if (allYear) {
+      return item.date.startsWith(`${year}-`);
     }
-
-    if (baseMode === 'from_start') {
-      return itemYm <= targetYm;
-    }
-
-    // all_history: tutto lo storico dall'apertura P.IVA (o fino al mese target se impostato su un anno specifico)
-    return true;
+    return item.date.startsWith(`${year}-${month}`);
   });
 }
 
@@ -406,21 +400,25 @@ function renderAll() {
       `Mese corrente di ${plan.daysInCurrentMonth} giorni • Quota INPS su base giornaliera (${formatEUR(plan.dailyRate)}/giorno).`;
   }
 
-  // Applica i filtri combinati
-  const baseMode = document.getElementById('filter-base-mode').value;
-  const targetYm = getTargetEndYm();
-  document.getElementById('dash-filter-summary').textContent =
-    `Filtro attivo: ${baseMode === 'current_month' ? 'Mese Corrente' : baseMode === 'from_start' ? `Dal ${ivaStart.split('-').reverse().join('/')} fino a ${formatYearMonthLabel(targetYm)}` : 'Tutto lo Storico'} • Orizzonte: ${formatYearMonthLabel(targetYm)}`;
+  // Filtro Anno, Mese e Checkbox Tutto l'Anno
+  const selectedYear = document.getElementById('filter-year').value;
+  const selectedMonth = document.getElementById('filter-month').value;
+  const isAllYear = document.getElementById('filter-all-year').checked;
+  const targetYm = `${selectedYear}-${selectedMonth}`;
 
-  const filteredEarnings = getFilteredItemsByCombinedFilters(allValidEarnings);
-  const filteredExpenses = getFilteredItemsByCombinedFilters(allValidExpenses);
+  document.getElementById('dash-filter-summary').textContent = isAllYear
+    ? `Vista filtrata: Tutto l'anno ${selectedYear} (dal ${ivaStart.split('-').reverse().join('/')})`
+    : `Vista filtrata: ${formatYearMonthLabel(targetYm)} (dal ${ivaStart.split('-').reverse().join('/')})`;
+
+  const filteredEarnings = filterBySelectedYearMonth(allValidEarnings);
+  const filteredExpenses = filterBySelectedYearMonth(allValidExpenses);
 
   const periodGross = filteredEarnings.reduce((sum, e) => sum + Number(e.amount || 0) + Number(e.tips || 0), 0);
   const periodHours = filteredEarnings.reduce((sum, e) => sum + Number(e.hours || 0), 0);
   const periodKm = filteredEarnings.reduce((sum, e) => sum + Number(e.km || 0), 0);
   const periodExpenses = filteredExpenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
 
-  const activeMonths = getActiveMonthsCount(baseMode, targetYm);
+  const activeMonths = isAllYear ? 12 : 1;
   const periodInpsAccrual = thisMonthInpsQuota * activeMonths;
   const periodTaxAccrual = (periodGross * coeff) * taxRate;
   const periodTaxes = periodInpsAccrual + periodTaxAccrual;
@@ -446,26 +444,10 @@ function renderAll() {
 
   computeSmartInsights(allValidEarnings);
   renderPlatformBreakdown(filteredEarnings);
-  renderCharts(allValidEarnings, allValidExpenses, thisMonthInpsQuota, targetYm);
+  renderCharts(allValidEarnings, allValidExpenses, thisMonthInpsQuota, selectedYear, selectedMonth, isAllYear);
   renderEarningsTable(allValidEarnings);
   renderExpensesTable(allValidExpenses);
   renderTaxesSection(fiscal);
-}
-
-function getActiveMonthsCount(baseMode, targetYm) {
-  const ivaStart = state.settings.ivaStartDate || '2026-11-21';
-  const [startY, startM] = ivaStart.split('-').map(Number);
-  const now = new Date();
-  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-
-  if (baseMode === 'current_month') {
-    return 1;
-  }
-
-  const endYm = baseMode === 'from_start' ? targetYm : (targetYm > currentYm ? targetYm : currentYm);
-  const [endY, endM] = endYm.split('-').map(Number);
-  const diff = (endY - startY) * 12 + (endM - startM) + 1;
-  return Math.max(1, diff);
 }
 
 function computeSmartInsights(earningsList) {
@@ -542,27 +524,16 @@ function renderPlatformBreakdown(earnings) {
   }).join('');
 }
 
-function renderCharts(earningsList, expensesList, monthlyInps, targetYm) {
+function renderCharts(earningsList, expensesList, monthlyInps, selectedYear, selectedMonth, isAllYear) {
   const ivaStart = state.settings.ivaStartDate || '2026-11-21';
-  const startYm = ivaStart.slice(0, 7);
-  const now = new Date();
-  const currentYm = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const endYm = targetYm > currentYm ? targetYm : currentYm;
 
-  const ymSet = new Set();
-  let [cursorY, cursorM] = startYm.split('-').map(Number);
-  const [endY, endM] = endYm.split('-').map(Number);
-
-  while (cursorY < endY || (cursorY === endY && cursorM <= endM)) {
-    ymSet.add(`${cursorY}-${String(cursorM).padStart(2, '0')}`);
-    cursorM += 1;
-    if (cursorM > 12) {
-      cursorM = 1;
-      cursorY += 1;
-    }
+  let sortedYms = [];
+  if (isAllYear) {
+    sortedYms = Array.from({ length: 12 }, (_, idx) => `${selectedYear}-${String(idx + 1).padStart(2, '0')}`);
+  } else {
+    sortedYms = [`${selectedYear}-${selectedMonth}`];
   }
 
-  const sortedYms = Array.from(ymSet).sort();
   const grossByYm = {};
   const expByYm = {};
 
@@ -613,10 +584,11 @@ function renderCharts(earningsList, expensesList, monthlyInps, targetYm) {
     }
   });
 
+  const scopedEarnings = filterBySelectedYearMonth(earningsList);
   const orderedLabels = ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'];
   const dowTotals = Array(7).fill(0);
   const dowCounts = Array(7).fill(0);
-  earningsList.forEach(e => {
+  scopedEarnings.forEach(e => {
     const [y, m, d] = e.date.split('-').map(Number);
     let dow = new Date(y, m - 1, d).getDay();
     dow = dow === 0 ? 6 : dow - 1;
